@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Setup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px;text-transform:capitalize}
+input,select{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%}
+#tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
+.tab{width:auto;background:#fff;color:#15803d;border:1px solid #15803d;padding:8px 12px;font-size:14px;text-transform:capitalize}
+.tab.on{background:#15803d;color:#fff}
+.row{padding:10px 0;border-top:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.del{width:auto;background:#fff;color:#b91c1c;border:1px solid #b91c1c;padding:6px 10px;font-size:13px}
+.muted{color:#6b7280;font-size:14px}
+.err{color:#b91c1c;margin:0 0 10px}.ok{color:#15803d;margin:0 0 10px}
+label.chk{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+label.chk input{width:auto;margin:0}
+a{color:#fff}
+</style></head><body>
+<header><b>School Setup</b><a href="/">Back</a></header>
+<main><div id="tabs"></div><div id="box"></div></main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=localStorage.getItem('token');
+const me=JSON.parse(localStorage.getItem('me')||'null');
+if(!token||!me||me.role!=='school_admin')location.href='/';
+let D={sections:[],classes:[],subjects:[],sessions:[],terms:[]};
+let tab='sections';
+async function api(path,method,body){
+  const r=await fetch('/api'+path,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.clear();location.href='/';}
+  if(!r.ok)throw new Error(d.error||'Error');
+  return d;
+}
+function msg(t,ok){const m=$('m');if(m)m.innerHTML='<p class="'+(ok?'ok':'err')+'">'+esc(t)+'</p>';}
+async function load(){D=await api('/setup');show();}
+function go(t){tab=t;show();}
+function secOpts(label){return '<option value="">'+label+'</option>'+D.sections.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');}
+function row(table,id,title,sub){return '<div class="row"><div><b>'+esc(title)+'</b><div class="muted">'+esc(sub)+'</div></div><button class="del" onclick="del(\''+table+'\',\''+id+'\')">Delete</button></div>';}
+function show(){
+  $('tabs').innerHTML=['sections','classes','subjects','sessions','terms'].map(t=>'<button class="tab'+(t===tab?' on':'')+'" onclick="go(\''+t+'\')">'+t+'</button>').join('');
+  let f='',l='';
+  if(tab==='sections'){
+    f='<input id="a" placeholder="Section name (e.g. Primary)"><input id="b" type="number" placeholder="Order (1,2,3...)">';
+    l=D.sections.map(s=>row('sections',s.id,s.name,'Order '+s.display_order)).join('');
+  }else if(tab==='classes'){
+    f='<select id="a">'+secOpts('Select section')+'</select><input id="b" placeholder="Class name (e.g. Primary 5)"><input id="c" placeholder="Stream (optional, e.g. A)">';
+    l=D.classes.map(c=>row('classes',c.id,c.name+(c.stream?' - '+c.stream:''),c.section_name||'No section')).join('');
+  }else if(tab==='subjects'){
+    f='<input id="a" placeholder="Subject name"><input id="b" placeholder="Code (optional)"><select id="c">'+secOpts('All sections')+'</select>';
+    l=D.subjects.map(s=>row('subjects',s.id,s.name,s.section_name||'All sections')).join('');
+  }else if(tab==='sessions'){
+    f='<input id="a" placeholder="Session (e.g. 2026/2027)"><label class="chk"><input id="b" type="checkbox"> Current session</label>';
+    l=D.sessions.map(s=>row('sessions',s.id,s.name,s.is_current?'Current':'')).join('');
+  }else{
+    f='<select id="a"><option value="">Select session</option>'+D.sessions.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('')+'</select>'+
+      '<select id="b"><option>First Term</option><option>Second Term</option><option>Third Term</option></select>'+
+      '<div class="muted">Next resumption date</div><input id="c" type="date"><input id="d" type="number" placeholder="Next term fee (optional)">'+
+      '<label class="chk"><input id="e" type="checkbox"> Current term</label>';
+    l=D.terms.map(t=>row('terms',t.id,t.session_name+' - '+t.name,t.is_current?'Current':'')).join('');
+  }
+  $('box').innerHTML='<div class="card"><h2>Add '+tab.replace(/s$/,'')+'</h2><div id="m"></div>'+f+'<button onclick="add()">Save</button></div><div class="card"><h2>'+tab+'</h2>'+(l||'<p class="muted">Nothing yet</p>')+'</div>';
+}
+async function add(){
+  const v=id=>$(id)?$(id).value.trim():'';
+  const c=id=>$(id)?$(id).checked:false;
+  try{
+    if(tab==='sections')await api('/sections','POST',{name:v('a'),display_order:v('b')});
+    else if(tab==='classes')await api('/classes','POST',{section_id:v('a'),name:v('b'),stream:v('c')});
+    else if(tab==='subjects')await api('/subjects','POST',{name:v('a'),code:v('b'),section_id:v('c')});
+    else if(tab==='sessions')await api('/sessions','POST',{name:v('a'),is_current:c('b')});
+    else await api('/terms','POST',{session_id:v('a'),name:v('b'),resumption_date:v('c'),next_term_fee:v('d'),is_current:c('e')});
+    await load();msg('Saved',true);
+  }catch(e){msg(e.message);}
+}
+async function del(table,id){
+  if(!confirm('Delete this?'))return;
+  try{await api('/setup/'+table+'/'+id,'DELETE');await load();}catch(e){msg(e.message);}
+}
+load().catch(e=>{$('box').textContent=e.message;});
+</script></body></html>
