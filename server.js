@@ -11,7 +11,7 @@ const pool = new Pool({
 const SECRET = process.env.JWT_SECRET;
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 // ---------- helpers ----------
 const wrap = (fn) => (req, res) =>
@@ -145,6 +145,6 @@ app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
-require('./setup-routes')(app, pool, auth, only, wrap);
+require('./student-routes')(app, pool, auth, only, wrap);
 const PORT = process.env.PORT || 3000;
 seed().then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
