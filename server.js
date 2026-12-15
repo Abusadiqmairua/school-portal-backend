@@ -145,5 +145,6 @@ app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
+require('./setup-routes')(app, pool, auth, only, wrap);
 const PORT = process.env.PORT || 3000;
 seed().then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
