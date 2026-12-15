@@ -48,7 +48,7 @@ async function seed() {
 }
 
 // ---------- routes ----------
-app.get('/', (req, res) => res.json({ ok: true, app: 'School Portal API' }));
+app.use(express.static('public'));
 
 // Login (all roles)
 app.post('/api/login', wrap(async (req, res) => {
