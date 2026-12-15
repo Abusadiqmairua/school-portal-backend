@@ -1,1 +1,117 @@
 
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Portal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:17px}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+input,select{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%}
+button.sm{width:auto;background:#fff;color:#15803d;padding:6px 12px;font-size:14px}
+.row{padding:10px 0;border-top:1px solid #eee}
+.muted{color:#6b7280;font-size:14px}
+.err{color:#b91c1c;margin:0 0 10px}
+.ok{color:#15803d;margin:0 0 10px}
+</style></head><body>
+<header><b id="title">School Portal</b><button class="sm" id="out" style="display:none" onclick="logout()">Logout</button></header>
+<main id="app"></main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=localStorage.getItem('token');
+let me=JSON.parse(localStorage.getItem('me')||'null');
+let school=JSON.parse(localStorage.getItem('school')||'null');
+
+async function api(path,method,body){
+  const r=await fetch('/api'+path,{method:method||'GET',
+    headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),
+    body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401&&token){logout();throw new Error('Please login again');}
+  if(!r.ok)throw new Error(d.error||'Error');
+  return d;
+}
+function msg(id,text,ok){$(id).innerHTML='<p class="'+(ok?'ok':'err')+'">'+esc(text)+'</p>';}
+function logout(){localStorage.clear();token=null;me=null;school=null;render();}
+
+function render(){
+  $('out').style.display=token?'block':'none';
+  $('title').textContent=school?school.name:'School Portal';
+  if(!token)return loginView();
+  if(me.role==='super_admin')return superView();
+  if(me.role==='school_admin')return adminView();
+  $('app').innerHTML='<div class="card"><h2>Welcome, '+esc(me.name)+'</h2><p class="muted">Role: '+esc(me.role)+'. Score entry is coming next.</p></div>';
+}
+
+function loginView(){
+  $('app').innerHTML='<div class="card"><h2>Login</h2><div id="m"></div>'+
+  '<input id="e" type="email" placeholder="Email" autocomplete="username">'+
+  '<input id="p" type="password" placeholder="Password" autocomplete="current-password">'+
+  '<button onclick="doLogin()">Login</button></div>';
+}
+async function doLogin(){
+  try{
+    const d=await api('/login','POST',{email:$('e').value.trim(),password:$('p').value});
+    token=d.token;me=d.user;school=d.school;
+    localStorage.setItem('token',token);
+    localStorage.setItem('me',JSON.stringify(me));
+    localStorage.setItem('school',JSON.stringify(school));
+    render();
+  }catch(e){msg('m',e.message);}
+}
+
+function superView(){
+  $('app').innerHTML='<div class="card"><h2>Add a school</h2><div id="m"></div>'+
+  '<input id="sn" placeholder="School name">'+
+  '<input id="sc" placeholder="School code (e.g. aytam)">'+
+  '<input id="an" placeholder="Admin full name">'+
+  '<input id="ae" type="email" placeholder="Admin email">'+
+  '<input id="ap" type="text" placeholder="Admin password">'+
+  '<button onclick="addSchool()">Create school</button></div>'+
+  '<div class="card"><h2>Schools</h2><div id="list">Loading...</div></div>';
+  loadSchools();
+}
+async function loadSchools(){
+  try{
+    const r=await api('/schools');
+    $('list').innerHTML=r.length?r.map(s=>'<div class="row"><b>'+esc(s.name)+'</b><div class="muted">Code: '+esc(s.code)+'</div></div>').join(''):'<p class="muted">No schools yet</p>';
+  }catch(e){$('list').textContent=e.message;}
+}
+async function addSchool(){
+  try{
+    await api('/schools','POST',{name:$('sn').value.trim(),code:$('sc').value.trim(),admin_name:$('an').value.trim(),admin_email:$('ae').value.trim(),admin_password:$('ap').value});
+    superView();msg('m','School created',true);
+  }catch(e){msg('m',e.message);}
+}
+
+function adminView(){
+  $('app').innerHTML='<div class="card"><h2>Add staff</h2><div id="m"></div>'+
+  '<input id="fn" placeholder="Full name">'+
+  '<input id="fe" type="email" placeholder="Email">'+
+  '<input id="fp" type="text" placeholder="Password">'+
+  '<select id="fr"><option value="teacher">Teacher</option><option value="accountant">Accountant</option></select>'+
+  '<button onclick="addStaff()">Add staff</button></div>'+
+  '<div class="card"><h2>Staff</h2><div id="list">Loading...</div></div>';
+  loadStaff();
+}
+async function loadStaff(){
+  try{
+    const r=await api('/users');
+    $('list').innerHTML=r.map(u=>'<div class="row"><b>'+esc(u.full_name)+'</b><div class="muted">'+esc(u.role)+' · '+esc(u.email)+'</div></div>').join('');
+  }catch(e){$('list').textContent=e.message;}
+}
+async function addStaff(){
+  try{
+    await api('/users','POST',{full_name:$('fn').value.trim(),email:$('fe').value.trim(),password:$('fp').value,role:$('fr').value});
+    adminView();msg('m','Staff added',true);
+  }catch(e){msg('m',e.message);}
+}
+render();
+</script></body></html>
