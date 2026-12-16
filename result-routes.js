@@ -1,5 +1,6 @@
 module.exports = (app, pool, auth, only, wrap) => {
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+  const NEXT = { 'first term': 'Second Term', 'second term': 'Third Term' };
 
   app.get('/api/results/class', auth, only('school_admin'), wrap(async (req, res) => {
     const { class_id, term_id } = req.query;
@@ -8,20 +9,30 @@ module.exports = (app, pool, auth, only, wrap) => {
 
     const [sch, cls, trm] = await Promise.all([
       pool.query('SELECT name,address,phone,motto,logo_url FROM schools WHERE id=$1', [s]),
-      pool.query('SELECT c.name,c.stream FROM classes c WHERE c.id=$1 AND c.school_id=$2', [class_id, s]),
       pool.query(
-        `SELECT t.name, se.name AS session_name, to_char(t.resumption_date,'DD Mon YYYY') AS resumption_date, t.next_term_fee
+        `SELECT c.name,c.stream,sec.name AS section_name,u.full_name AS teacher_name
+         FROM classes c LEFT JOIN sections sec ON sec.id=c.section_id LEFT JOIN users u ON u.id=c.class_teacher_id
+         WHERE c.id=$1 AND c.school_id=$2`, [class_id, s]),
+      pool.query(
+        `SELECT t.name,t.session_id,se.name AS session_name,to_char(t.resumption_date,'DD Mon, YYYY') AS resumption_date,t.next_term_fee
          FROM terms t JOIN sessions se ON se.id=t.session_id WHERE t.id=$1 AND t.school_id=$2`, [term_id, s]),
     ]);
     if (!cls.rowCount || !trm.rowCount) return res.status(404).json({ error: 'Class or term not found' });
 
     const p = [s, term_id, class_id];
-    const [stu, sub, sco, gr, att, days, rem] = await Promise.all([
-      pool.query('SELECT id,admission_no,full_name,gender FROM students WHERE school_id=$1 AND class_id=$2 AND is_active=true ORDER BY full_name', [s, class_id]),
+    const [stu, sub, allSub, sco, gr, att, days, rem] = await Promise.all([
+      pool.query(
+        `SELECT id,admission_no,full_name,gender,to_char(date_of_birth,'DD Mon YYYY') AS dob,photo_url
+         FROM students WHERE school_id=$1 AND class_id=$2 AND is_active=true ORDER BY full_name`, [s, class_id]),
       pool.query(
         `SELECT DISTINCT b.id, b.name FROM scores sc
          JOIN subjects b ON b.id=sc.subject_id JOIN students st ON st.id=sc.student_id
          WHERE sc.school_id=$1 AND sc.term_id=$2 AND st.class_id=$3 ORDER BY b.name`, p),
+      pool.query(
+        `SELECT b.id,b.name FROM subjects b
+         WHERE b.school_id=$1 AND (b.section_id IS NULL
+           OR (SELECT section_id FROM classes WHERE id=$2) IS NULL
+           OR b.section_id=(SELECT section_id FROM classes WHERE id=$2)) ORDER BY b.name`, [s, class_id]),
       pool.query(
         `SELECT sc.student_id, sc.subject_id, sc.ca, sc.exam FROM scores sc
          JOIN students st ON st.id=sc.student_id
@@ -50,12 +61,32 @@ module.exports = (app, pool, auth, only, wrap) => {
     });
     rem.rows.forEach((r) => { remarks[r.student_id] = { teacher: r.teacher_remark, principal: r.principal_remark }; });
 
+    const seen = new Set(), all = [];
+    allSub.rows.concat(sub.rows).forEach((b) => { if (!seen.has(b.id)) { seen.add(b.id); all.push(b); } });
+    all.sort((a, b) => a.name.localeCompare(b.name));
+
+    let next = null;
+    const nn = NEXT[String(trm.rows[0].name || '').toLowerCase().trim()];
+    if (nn) {
+      const nt = await pool.query(
+        'SELECT id,name FROM terms WHERE school_id=$1 AND session_id=$2 AND lower(name)=lower($3) LIMIT 1',
+        [s, trm.rows[0].session_id, nn]);
+      if (nt.rowCount) {
+        const f = await pool.query(
+          `SELECT COALESCE(SUM(amount),0) AS total FROM fee_structures
+           WHERE school_id=$1 AND term_id=$2 AND (class_id IS NULL OR class_id=$3)`, [s, nt.rows[0].id, class_id]);
+        next = { name: nt.rows[0].name, fees: Number(f.rows[0].total) };
+      }
+    }
+
     res.json({
       school: sch.rows[0],
       cls: cls.rows[0],
       term: trm.rows[0],
+      next,
       students: stu.rows,
       subjects: sub.rows,
+      all_subjects: all,
       scores: sco.rows.map((r) => ({ student_id: r.student_id, subject_id: r.subject_id, ca: Number(r.ca), exam: Number(r.exam) })),
       grading: gr.rows,
       attendance,
