@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fees</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+input,select{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%;margin-bottom:8px}
+button.alt{background:#fff;color:#15803d;border:1px solid #15803d}
+#tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
+.tab{width:auto;background:#fff;color:#15803d;border:1px solid #15803d;padding:8px 12px;font-size:14px;margin:0;white-space:nowrap}
+.tab.on{background:#15803d;color:#fff}
+.row{padding:10px 0;border-top:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tap{cursor:pointer}
+.sm{width:auto;background:#fff;color:#15803d;border:1px solid #15803d;padding:6px 10px;font-size:13px;margin:0}
+.del{width:auto;background:#fff;color:#b91c1c;border:1px solid #b91c1c;padding:6px 10px;font-size:13px;margin:0}
+.btns{display:flex;gap:6px}
+.muted{color:#6b7280;font-size:14px;margin:0 0 6px}
+.red{color:#b91c1c;font-weight:600}.grn{color:#15803d;font-weight:600}
+.err{color:#b91c1c;margin:0 0 10px}.ok{color:#15803d;margin:0 0 10px}
+.sum{display:flex;gap:6px;margin-bottom:10px}
+.sum div{flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:8px;text-align:center;font-size:12px}
+.sum b{display:block;font-size:14px}
+a{color:#fff}
+.rc h1{margin:0;text-align:center;color:#15803d;font-size:19px}
+.rc .c{text-align:center;margin:2px 0;font-size:13px}
+.rc .t{background:#15803d;color:#fff;text-align:center;padding:5px;margin:10px 0;font-weight:600}
+@media print{
+  body *{visibility:hidden}
+  #rc,#rc *{visibility:visible}
+  #rc{position:absolute;left:0;top:0;width:100%;box-shadow:none}
+  .t{background:#15803d!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style></head><body>
+<header><b>Fees</b><a href="/">Back</a></header>
+<main>
+<div class="card"><select id="t" onchange="show()" style="margin:0"></select></div>
+<div id="tabs"></div><div id="box"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=localStorage.getItem('token');
+const me=JSON.parse(localStorage.getItem('me')||'null');
+if(!token||!me||!['school_admin','accountant'].includes(me.role))location.href='/';
+const isAdmin=me&&me.role==='school_admin';
+const money=n=>'₦'+Number(n||0).toLocaleString('en-NG',{maximumFractionDigits:2});
+const cname=c=>c.class_name?c.class_name+(c.stream?' - '+c.stream:''):'No class';
+let meta={classes:[],terms:[]},tab='ledger',lq='',lc='',curStudent=null,timer;
+
+async function api(path,method,body){
+  const r=await fetch('/api'+path,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.clear();location.href='/';}
+  if(!r.ok)throw new Error(d.error||'Error');
+  return d;
+}
+function msg(t,ok){const m=$('m');if(m)m.innerHTML=t?'<p class="'+(ok?'ok':'err')+'">'+esc(t)+'</p>':'';}
+const term=()=>$('t').value;
+function classOpts(sel,label){return '<option value="">'+label+'</option>'+meta.classes.map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name+(c.stream?' - '+c.stream:''))+'</option>').join('');}
+
+async function init(){
+  meta=await api('/fees/meta');
+  $('t').innerHTML=meta.terms.map(t=>'<option value="'+t.id+'"'+(t.is_current?' selected':'')+'>'+esc(t.session_name+' - '+t.name)+'</option>').join('');
+  show();
+}
+function go(t){tab=t;show();}
+function show(){
+  const tabs=[['ledger','Ledger'],['pay','Record payment']];
+  if(isAdmin)tabs.push(['struct','Fee structures']);
+  $('tabs').innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===tab?' on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('');
+  if(!term()){$('box').innerHTML='<div class="card"><p class="muted">Add a term in School setup first.</p></div>';return;}
+  if(tab==='ledger')ledgerView();else if(tab==='pay')payView();else structView();
+}
+
+// ---------- ledger + search ----------
+function listHtml(r,fn){
+  const b=r.reduce((a,x)=>a+Number(x.billed),0),p=r.reduce((a,x)=>a+Number(x.paid),0);
+  return '<div class="sum"><div>Billed<b>'+money(b)+'</b></div><div>Paid<b>'+money(p)+'</b></div><div>Owing<b class="red">'+money(b-p)+'</b></div></div>'+
+  (r.length?r.map(x=>{const bal=Number(x.billed)-Number(x.paid);
+    return '<div class="row tap" onclick="'+fn+'(\''+x.id+'\')"><div><b>'+esc(x.full_name)+'</b><div class="muted">'+esc(x.admission_no)+' · '+esc(cname(x))+'</div></div><div style="text-align:right"><div class="muted">Paid '+money(x.paid)+'</div><div class="'+(bal>0?'red':'grn')+'">'+(bal>0?'Owes '+money(bal):'Cleared')+'</div></div></div>';}).join(''):'<p class="muted">No students found</p>');
+}
+function searchBox(){
+  return '<select id="lc" onchange="load()">'+classOpts(lc,'All classes')+'</select><input id="lq" placeholder="Search name or admission no" value="'+esc(lq)+'" oninput="load()"><div id="res"></div>';
+}
+function load(){
+  lq=$('lq').value.trim();lc=$('lc').value;
+  clearTimeout(timer);
+  timer=setTimeout(async()=>{
+    try{
+      const r=await api('/fees/ledger?term_id='+term()+'&class_id='+lc+'&q='+encodeURIComponent(lq));
+      if($('res'))$('res').innerHTML=listHtml(r,tab==='pay'?'payForm':'detail');
+    }catch(e){msg(e.message);}
+  },250);
+}
+function ledgerView(){$('box').innerHTML='<div class="card"><h2>Student ledger</h2><div id="m"></div>'+searchBox()+'</div>';load();}
+function payView(){$('box').innerHTML='<div class="card"><h2>Record payment</h2><div id="m"></div><p class="muted">Find the student, then tap their name.</p>'+searchBox()+'</div>';load();}
+
+// ---------- student detail ----------
+async function detail(id){
+  try{
+    const d=await api('/fees/student/'+id+'?term_id='+term());
+    const billed=d.items.reduce((a,x)=>a+Number(x.amount),0),paid=d.payments.reduce((a,x)=>a+Number(x.amount),0),bal=billed-paid;
+    $('box').innerHTML='<div class="card"><button class="alt" onclick="show()">Back</button><h2>'+esc(d.student.full_name)+'</h2><p class="muted">'+esc(d.student.admission_no)+' · '+esc(cname(d.student))+'</p><div id="m"></div>'+
+    '<b>Fees</b>'+(d.items.length?d.items.map(x=>'<div class="row"><span>'+esc(x.name)+'</span><span>'+money(x.amount)+'</span></div>').join(''):'<p class="muted">No fees set for this class and term</p>')+
+    '<div class="row"><b>Total billed</b><b>'+money(billed)+'</b></div>'+
+    '<br><b>Payments</b>'+(d.payments.length?d.payments.map(x=>'<div class="row"><div><b>'+money(x.amount)+'</b><div class="muted">'+esc(x.paid_on)+' · '+esc(x.method||'')+'</div></div><div class="btns"><button class="sm" onclick="receipt(\''+x.id+'\')">Receipt</button>'+(isAdmin?'<button class="del" onclick="delPay(\''+x.id+'\',\''+id+'\')">Delete</button>':'')+'</div></div>').join(''):'<p class="muted">No payments yet</p>')+
+    '<div class="row"><b>Total paid</b><b>'+money(paid)+'</b></div>'+
+    '<div class="row"><b>Balance</b><b class="'+(bal>0?'red':'grn')+'">'+money(bal)+'</b></div><br>'+
+    '<button onclick="payForm(\''+id+'\')">Record payment</button></div>';
+  }catch(e){$('box').innerHTML='<div class="card"><p class="err">'+esc(e.message)+'</p></div>';}
+}
+async function delPay(pid,sid){
+  if(!confirm('Delete this payment?'))return;
+  try{await api('/fees/payments/'+pid,'DELETE');detail(sid);}catch(e){msg(e.message);}
+}
+
+// ---------- payment form ----------
+async function payForm(id){
+  try{
+    const d=await api('/fees/student/'+id+'?term_id='+term());
+    curStudent=d.student;
+    const billed=d.items.reduce((a,x)=>a+Number(x.amount),0),paid=d.payments.reduce((a,x)=>a+Number(x.amount),0);
+    $('box').innerHTML='<div class="card"><button class="alt" onclick="show()">Back</button><h2>'+esc(d.student.full_name)+'</h2><p class="muted">'+esc(d.student.admission_no)+' · '+esc(cname(d.student))+'</p>'+
+    '<div class="sum"><div>Billed<b>'+money(billed)+'</b></div><div>Paid<b>'+money(paid)+'</b></div><div>Owing<b class="red">'+money(billed-paid)+'</b></div></div><div id="m"></div>'+
+    '<input id="am" type="number" inputmode="decimal" placeholder="Amount paid">'+
+    '<select id="me"><option>Cash</option><option>Bank transfer</option><option>POS</option></select>'+
+    '<p class="muted">Date paid</p><input id="dt" type="date" value="'+new Date().toISOString().slice(0,10)+'">'+
+    '<input id="nt" placeholder="Note (optional)">'+
+    '<button onclick="savePay()">Save payment</button></div>';
+  }catch(e){msg(e.message);}
+}
+async function savePay(){
+  try{
+    const r=await api('/fees/payments','POST',{student_id:curStudent.id,term_id:term(),amount:$('am').value,method:$('me').value,paid_on:$('dt').value,note:$('nt').value});
+    receipt(r.id);
+  }catch(e){msg(e.message);}
+}
+
+// ---------- receipt ----------
+async function receipt(id){
+  try{
+    const d=await api('/fees/receipt/'+id),p=d.payment,bal=d.billed-d.paid;
+    $('box').innerHTML='<div class="card rc" id="rc"><h1>'+esc(d.school.name)+'</h1>'+
+    (d.school.address?'<div class="c">'+esc(d.school.address)+'</div>':'')+(d.school.phone?'<div class="c">Tel: '+esc(d.school.phone)+'</div>':'')+
+    '<div class="t">PAYMENT RECEIPT</div>'+
+    '<div class="row"><span>Receipt no</span><b>R-'+String(p.receipt_no).padStart(6,'0')+'</b></div>'+
+    '<div class="row"><span>Date</span><span>'+esc(p.paid_on)+'</span></div>'+
+    '<div class="row"><span>Student</span><b>'+esc(p.full_name)+'</b></div>'+
+    '<div class="row"><span>Admission no</span><span>'+esc(p.admission_no)+'</span></div>'+
+    '<div class="row"><span>Class</span><span>'+esc(cname(p))+'</span></div>'+
+    '<div class="row"><span>Term</span><span>'+esc(p.term_name)+' ('+esc(p.session_name)+')</span></div>'+
+    '<div class="row"><span>Method</span><span>'+esc(p.method||'')+'</span></div>'+
+    (p.note?'<div class="row"><span>Note</span><span>'+esc(p.note)+'</span></div>':'')+
+    '<div class="row"><b>Amount paid</b><b>'+money(p.amount)+'</b></div>'+
+    '<div class="row"><span>Total billed</span><span>'+money(d.billed)+'</span></div>'+
+    '<div class="row"><span>Total paid so far</span><span>'+money(d.paid)+'</span></div>'+
+    '<div class="row"><b>Balance</b><b>'+money(bal)+'</b></div>'+
+    '<div class="row"><span>Received by</span><span>'+esc(p.received_by||'')+'</span></div></div>'+
+    '<button onclick="window.print()">Print / Save as PDF</button>'+
+    '<button class="alt" onclick="detail(\''+p.student_id+'\')">Back to student</button>';
+  }catch(e){$('box').innerHTML='<div class="card"><p class="err">'+esc(e.message)+'</p></div>';}
+}
+
+// ---------- fee structures (admin) ----------
+async function structView(){
+  try{
+    const r=await api('/fees/structures?term_id='+term());
+    $('box').innerHTML='<div class="card"><h2>Add fee for this term</h2><div id="m"></div>'+
+    '<input id="fn" placeholder="Fee name (e.g. Tuition)">'+
+    '<input id="fa" type="number" inputmode="decimal" placeholder="Amount">'+
+    '<select id="fc">'+classOpts('','All classes')+'</select>'+
+    '<button onclick="addFee()">Save fee</button></div>'+
+    '<div class="card"><h2>Fees for this term</h2>'+(r.length?r.map(x=>'<div class="row"><div><b>'+esc(x.name)+'</b><div class="muted">'+(x.class_name?esc(cname(x)):'All classes')+'</div></div><div class="btns"><b>'+money(x.amount)+'</b><button class="del" onclick="delFee(\''+x.id+'\')">Delete</button></div></div>').join(''):'<p class="muted">Nothing yet</p>')+'</div>';
+  }catch(e){$('box').innerHTML='<div class="card"><p class="err">'+esc(e.message)+'</p></div>';}
+}
+async function addFee(){
+  try{await api('/fees/structures','POST',{term_id:term(),name:$('fn').value,amount:$('fa').value,class_id:$('fc').value});await structView();msg('Saved',true);}
+  catch(e){msg(e.message);}
+}
+async function delFee(id){
+  if(!confirm('Delete this fee?'))return;
+  try{await api('/fees/structures/'+id,'DELETE');structView();}catch(e){msg(e.message);}
+}
+init().catch(e=>{$('box').innerHTML='<div class="card"><p class="err">'+esc(e.message)+'</p></div>';});
+</script></body></html>
