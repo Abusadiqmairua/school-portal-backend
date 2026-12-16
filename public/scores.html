@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enter Scores</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+input,select{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%;margin-bottom:8px}
+.stu{padding:10px 0;border-top:1px solid #eee}
+.in{display:flex;gap:8px;align-items:center}
+.in input{margin:0;text-align:center}
+.tot{min-width:78px;text-align:center;font-weight:600}
+.lbl{display:flex;gap:8px;color:#6b7280;font-size:12px;margin:0 0 4px}
+.lbl span{flex:1;text-align:center}.lbl span:last-child{min-width:78px;flex:none}
+.muted{color:#6b7280;font-size:14px}
+.err{color:#b91c1c;margin:0 0 10px}.ok{color:#15803d;margin:0 0 10px}
+a{color:#fff}
+</style></head><body>
+<header><b>Enter Scores</b><a href="/">Back</a></header>
+<main>
+<div class="card"><h2>Select</h2><div id="m"></div>
+<select id="c"></select><select id="s"></select><select id="t"></select>
+<button onclick="load()">Load students</button></div>
+<div id="box"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=localStorage.getItem('token');
+const me=JSON.parse(localStorage.getItem('me')||'null');
+if(!token||!me||!['school_admin','teacher'].includes(me.role))location.href='/';
+let setup={classes:[],subjects:[],terms:[]},asg=[],students=[],grading=[];
+async function api(path,method,body){
+  const r=await fetch('/api'+path,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.clear();location.href='/';}
+  if(!r.ok)throw new Error(d.error||'Error');
+  return d;
+}
+function msg(t,ok){$('m').innerHTML='<p class="'+(ok?'ok':'err')+'">'+esc(t)+'</p>';}
+const cname=c=>c.name+(c.stream?' - '+c.stream:'');
+
+async function init(){
+  const [s,a]=await Promise.all([api('/setup'),api('/assignments')]);
+  setup=s;asg=a;
+  let classes=setup.classes;
+  if(me.role==='teacher'){
+    const ids=[...new Set(asg.map(x=>x.class_id))];
+    classes=setup.classes.filter(c=>ids.includes(c.id));
+  }
+  $('c').innerHTML='<option value="">Select class</option>'+classes.map(c=>'<option value="'+c.id+'">'+esc(cname(c))+'</option>').join('');
+  $('c').onchange=fillSubjects;fillSubjects();
+  $('t').innerHTML='<option value="">Select term</option>'+setup.terms.map(t=>'<option value="'+t.id+'"'+(t.is_current?' selected':'')+'>'+esc(t.session_name+' - '+t.name)+'</option>').join('');
+  if(me.role==='teacher'&&!asg.length)msg('You have no class assigned yet. Ask the school admin.');
+}
+function fillSubjects(){
+  const cid=$('c').value;
+  let list;
+  if(me.role==='teacher'){
+    list=asg.filter(x=>x.class_id===cid).map(x=>({id:x.subject_id,name:x.subject_name}));
+  }else{
+    const cl=setup.classes.find(x=>x.id===cid);
+    list=setup.subjects.filter(s=>!s.section_id||!cl||s.section_id===cl.section_id);
+  }
+  $('s').innerHTML='<option value="">Select subject</option>'+list.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');
+}
+function gradeOf(total){
+  const g=grading.find(x=>total>=x.min_score&&total<=x.max_score);
+  return g?g.grade:'-';
+}
+async function load(){
+  if(!$('c').value||!$('s').value||!$('t').value)return msg('Select class, subject and term');
+  try{
+    const d=await api('/scores?class_id='+$('c').value+'&subject_id='+$('s').value+'&term_id='+$('t').value);
+    students=d.students;grading=d.grading;msg('');
+    if(!students.length){$('box').innerHTML='<div class="card"><p class="muted">No students in this class yet.</p></div>';return;}
+    $('box').innerHTML='<div class="card"><h2>'+students.length+' students</h2>'+
+      '<div class="lbl"><span>CA /40</span><span>Exam /60</span><span>Total</span></div>'+
+      students.map((s,i)=>'<div class="stu"><div><b>'+esc(s.full_name)+'</b> <span class="muted">'+esc(s.admission_no)+'</span></div>'+
+      '<div class="in"><input type="number" inputmode="decimal" min="0" max="40" id="ca'+i+'" value="'+(s.ca==null?'':Number(s.ca))+'" oninput="calc('+i+')">'+
+      '<input type="number" inputmode="decimal" min="0" max="60" id="ex'+i+'" value="'+(s.exam==null?'':Number(s.exam))+'" oninput="calc('+i+')">'+
+      '<div class="tot" id="tt'+i+'"></div></div></div>').join('')+
+      '<br><button onclick="save()">Save scores</button></div>';
+    students.forEach((s,i)=>calc(i));
+  }catch(e){msg(e.message);}
+}
+function calc(i){
+  const c=$('ca'+i).value,e=$('ex'+i).value;
+  const el=$('tt'+i);
+  if(c===''&&e===''){el.textContent='';return;}
+  const cn=Number(c||0),en=Number(e||0);
+  if(cn>40||en>60||cn<0||en<0){el.textContent='Too high';el.style.color='#b91c1c';return;}
+  const t=Math.round((cn+en)*100)/100;
+  el.style.color='';el.textContent=t+' ('+gradeOf(t)+')';
+}
+async function save(){
+  const rows=students.map((s,i)=>({student_id:s.student_id,ca:$('ca'+i).value,exam:$('ex'+i).value}));
+  try{
+    const d=await api('/scores','POST',{class_id:$('c').value,subject_id:$('s').value,term_id:$('t').value,rows});
+    msg('Saved '+d.saved+' score(s)',true);window.scrollTo(0,0);
+  }catch(e){msg(e.message);window.scrollTo(0,0);}
+}
+init().catch(e=>msg(e.message));
+</script></body></html>
