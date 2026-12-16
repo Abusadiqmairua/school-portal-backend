@@ -16,20 +16,27 @@ module.exports = (app, pool, auth, only, wrap) => {
     throw e;
   };
 
-  async function prefixOf(s) {
+  // Admission number = BASE/YEAR/0001. Year = admission year. Counter continues across years.
+  async function baseOf(s) {
     const r = await pool.query('SELECT code, admission_prefix FROM schools WHERE id=$1', [s]);
     const x = r.rows[0];
-    return x.admission_prefix || x.code.toUpperCase() + '/' + new Date().getFullYear() + '/';
+    let b = (x.admission_prefix || '').trim();
+    b = b.replace(/\/?\d{4}\/?$/, '').replace(/\/+$/, '');
+    return b || x.code.toUpperCase();
   }
-  async function nextNum(s, prefix) {
-    const r = await pool.query('SELECT admission_no FROM students WHERE school_id=$1 AND starts_with(admission_no,$2)', [s, prefix]);
+  async function nextNum(s, base) {
+    const r = await pool.query('SELECT admission_no FROM students WHERE school_id=$1 AND starts_with(admission_no,$2)', [s, base + '/']);
     let max = 0;
+    const re = /^\d{4}\/(\d+)$/;
     r.rows.forEach((x) => {
-      const t = x.admission_no.slice(prefix.length);
-      if (/^\d+$/.test(t)) max = Math.max(max, parseInt(t, 10));
+      const m = re.exec(x.admission_no.slice(base.length + 1));
+      if (m) max = Math.max(max, parseInt(m[1], 10));
     });
     return max + 1;
   }
+  const makeNo = (base, year, n) => base + '/' + year + '/' + pad(n);
+  const yearOf = (d) => (d ? d.slice(0, 4) : String(new Date().getFullYear()));
+
   async function guardianId(s, g) {
     if (!g) return null;
     const name = clean(g.full_name), phone = clean(g.phone), wa = clean(g.whatsapp);
@@ -55,7 +62,7 @@ module.exports = (app, pool, auth, only, wrap) => {
   app.get('/api/school/settings', ...admin, wrap(async (req, res) => {
     const s = req.user.school_id;
     const r = await pool.query('SELECT admission_prefix FROM schools WHERE id=$1', [s]);
-    res.json({ admission_prefix: r.rows[0].admission_prefix || '', current: await prefixOf(s) });
+    res.json({ admission_prefix: r.rows[0].admission_prefix || '', current: await baseOf(s) });
   }));
   app.put('/api/school/settings', ...admin, wrap(async (req, res) => {
     await pool.query('UPDATE schools SET admission_prefix=$1 WHERE id=$2', [clean(req.body.admission_prefix), req.user.school_id]);
@@ -64,8 +71,8 @@ module.exports = (app, pool, auth, only, wrap) => {
 
   app.get('/api/students/next-no', ...admin, wrap(async (req, res) => {
     const s = req.user.school_id;
-    const p = await prefixOf(s);
-    res.json({ admission_no: p + pad(await nextNum(s, p)) });
+    const base = await baseOf(s);
+    res.json({ admission_no: makeNo(base, yearOf(dt(req.query.date)), await nextNum(s, base)) });
   }));
 
   app.get('/api/guardians', ...admin, wrap(async (req, res) => {
@@ -102,7 +109,7 @@ module.exports = (app, pool, auth, only, wrap) => {
     if (!clean(b.full_name)) return res.status(400).json({ error: 'Name required' });
     if (!(await classOk(clean(b.class_id), s))) return res.status(400).json({ error: 'Bad class' });
     let no = clean(b.admission_no);
-    if (!no) { const p = await prefixOf(s); no = p + pad(await nextNum(s, p)); }
+    if (!no) { const base = await baseOf(s); no = makeNo(base, yearOf(dt(b.admission_date)), await nextNum(s, base)); }
     try {
       const gid = await guardianId(s, b.guardian);
       const rel = b.guardian ? clean(b.guardian.relationship) : null;
@@ -154,8 +161,9 @@ module.exports = (app, pool, auth, only, wrap) => {
       if (c.stream) map[n + ' - ' + c.stream.toLowerCase().trim()] = c.id;
       if (!map[n]) map[n] = c.id;
     });
-    const prefix = await prefixOf(s);
-    let n = await nextNum(s, prefix);
+    const base = await baseOf(s);
+    const year = yearOf(null);
+    let n = await nextNum(s, base);
     let added = 0, skipped = 0;
     const errors = [];
     for (let i = 0; i < rows.length; i++) {
@@ -170,7 +178,7 @@ module.exports = (app, pool, auth, only, wrap) => {
       }
       try {
         const supplied = clean(r.admission_no);
-        const no = supplied || prefix + pad(n++);
+        const no = supplied || makeNo(base, year, n++);
         const gname = clean(r.guardian_name);
         const gid = gname ? await guardianId(s, { full_name: gname, phone: r.guardian_phone }) : null;
         const q = await pool.query(
