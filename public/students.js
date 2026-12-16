@@ -37,7 +37,7 @@ async function regView(){
   '<input id="mt" placeholder="Mother tongue (optional)" value="'+v('mother_tongue')+'">'+
   '<h3>Enrollment</h3>'+
   '<select id="e">'+classOpts(s.class_id,'Select class')+'</select>'+
-  '<p class="muted">Admission date</p><input id="ad" type="date" value="'+(s.admission_date||new Date().toISOString().slice(0,10))+'">'+
+  '<p class="muted">Admission date</p><input id="ad" type="date<input id="ad" onchange="refreshNo()" type="date" value="'+(s.admission_date||new Date().toISOString().slice(0,10))+'">'+
   '<h3>Guardian</h3>'+
   '<input id="gs" placeholder="Find existing guardian (name or phone)" oninput="findG()"><div id="gres"></div>'+
   '<input id="gn" placeholder="Guardian full name" value="'+v('guardian_name')+'">'+
