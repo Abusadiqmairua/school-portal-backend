@@ -1,0 +1,81 @@
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=localStorage.getItem('token');
+let me=null;try{me=JSON.parse(localStorage.getItem('me')||'null');}catch(e){}
+if(!token||!me||me.role!=='school_admin')location.href='/';
+let tab='teach',classes=[],pRows=[];
+const cname=c=>c.name+(c.stream?' - '+c.stream:'');
+
+async function api(path,method,body){
+  const r=await fetch('/api'+path,{method:method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401){localStorage.clear();location.href='/';}
+  if(!r.ok)throw new Error(d.error||'Error');
+  return d;
+}
+function msg(t,ok){$('m').innerHTML=t?'<p class="'+(ok?'ok':'err')+'">'+esc(t)+'</p>':'';}
+function go(t){tab=t;show();}
+function show(){
+  msg('');
+  $('tabs').innerHTML=[['teach','Class teachers'],['photo','Student photos']].map(t=>'<button class="tab'+(t[0]===tab?' on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('');
+  if(tab==='teach')teachView();else photoView();
+}
+
+async function teachView(){
+  try{
+    const d=await api('/class-teachers');
+    classes=d.classes;
+    $('box').innerHTML='<div class="card"><h2>Class teachers</h2><p class="muted">The class teacher name appears on every report card of that class.</p>'+
+    d.classes.map(c=>'<div class="row"><b>'+esc(cname(c))+'</b><select onchange="setTeacher(\''+c.id+'\',this.value)"><option value="">No class teacher</option>'+
+      d.teachers.map(t=>'<option value="'+t.id+'"'+(t.id===c.class_teacher_id?' selected':'')+'>'+esc(t.full_name)+'</option>').join('')+'</select></div>').join('')+'</div>';
+  }catch(e){msg(e.message);}
+}
+async function setTeacher(id,v){
+  try{await api('/class-teachers/'+id,'PUT',{teacher_id:v||null});msg('Saved',true);}catch(e){msg(e.message);}
+}
+
+async function photoView(){
+  try{
+    const s=await api('/setup');
+    $('box').innerHTML='<div class="card"><h2>Student photos</h2><p class="muted">Pick a class, then choose a photo for each student. Photos are shrunk automatically.</p>'+
+    '<select id="c"><option value="">Select class</option>'+s.classes.map(c=>'<option value="'+c.id+'">'+esc(cname(c))+'</option>').join('')+'</select>'+
+    '<button onclick="loadP()">Load students</button></div><div id="list"></div>';
+  }catch(e){msg(e.message);}
+}
+async function loadP(){
+  if(!$('c').value)return msg('Select a class');
+  try{
+    pRows=await api('/photos?class_id='+$('c').value);msg('');
+    if(!pRows.length){$('list').innerHTML='<div class="card"><p class="muted">No students in this class.</p></div>';return;}
+    $('list').innerHTML='<div class="card">'+pRows.map((r,i)=>'<div class="pr"><div id="im'+i+'">'+thumb(r.photo_url)+'</div><div class="in"><b>'+esc(r.full_name)+'</b><br><span class="muted">'+esc(r.admission_no)+'</span>'+
+      '<input type="file" accept="image/*" onchange="up('+i+',this)"><button class="del" onclick="rmP('+i+')">Remove photo</button></div></div>').join('')+'</div>';
+  }catch(e){msg(e.message);}
+}
+const thumb=p=>p?'<img class="th" src="'+esc(p)+'">':'<div class="nop">No photo</div>';
+function shrink(file,cb){
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      const k=Math.min(1,240/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');
+      c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      cb(c.toDataURL('image/jpeg',0.8));
+    };
+    img.src=rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+function up(i,inp){
+  const f=inp.files[0];if(!f)return;
+  shrink(f,async d=>{
+    try{await api('/students/'+pRows[i].id+'/photo','PUT',{photo_url:d});pRows[i].photo_url=d;$('im'+i).innerHTML=thumb(d);msg('Photo saved',true);}
+    catch(e){msg(e.message);}
+  });
+}
+async function rmP(i){
+  try{await api('/students/'+pRows[i].id+'/photo','PUT',{remove:true});pRows[i].photo_url=null;$('im'+i).innerHTML=thumb(null);msg('Photo removed',true);}
+  catch(e){msg(e.message);}
+}
+show();
