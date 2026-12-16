@@ -153,5 +153,6 @@ require('./fee-routes')(app, pool, auth, only, wrap);
 require('./attendance-routes')(app, pool, auth, only, wrap);
 require('./card-routes')(app, pool, auth, only, wrap);
 
+require('./exact-routes')(app, pool, auth, only, wrap);
 const PORT = process.env.PORT || 3000;
 seed().then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
