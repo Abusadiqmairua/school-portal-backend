@@ -1,10 +1,13 @@
 module.exports = (app, pool, auth, only, wrap) => {
   const admin = [auth, only('school_admin')];
+  const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
   const clean = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
-  const classOk = async (id, school) => {
+  const dt = (v) => { v = clean(v); return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
+  const pad = (n) => String(n).padStart(4, '0');
+
+  const classOk = async (id, s) => {
     if (!id) return true;
-    const r = await pool.query('SELECT 1 FROM classes WHERE id=$1 AND school_id=$2', [id, school]);
-    return r.rowCount > 0;
+    return (await pool.query('SELECT 1 FROM classes WHERE id=$1 AND school_id=$2', [id, s])).rowCount > 0;
   };
   const fail = (e, res) => {
     if (e.code === '23505') return res.status(400).json({ error: 'Admission number already exists' });
@@ -13,6 +16,68 @@ module.exports = (app, pool, auth, only, wrap) => {
     throw e;
   };
 
+  async function prefixOf(s) {
+    const r = await pool.query('SELECT code, admission_prefix FROM schools WHERE id=$1', [s]);
+    const x = r.rows[0];
+    return x.admission_prefix || x.code.toUpperCase() + '/' + new Date().getFullYear() + '/';
+  }
+  async function nextNum(s, prefix) {
+    const r = await pool.query('SELECT admission_no FROM students WHERE school_id=$1 AND starts_with(admission_no,$2)', [s, prefix]);
+    let max = 0;
+    r.rows.forEach((x) => {
+      const t = x.admission_no.slice(prefix.length);
+      if (/^\d+$/.test(t)) max = Math.max(max, parseInt(t, 10));
+    });
+    return max + 1;
+  }
+  async function guardianId(s, g) {
+    if (!g) return null;
+    const name = clean(g.full_name), phone = clean(g.phone), wa = clean(g.whatsapp);
+    if (isId(g.id)) {
+      const ok = await pool.query('SELECT 1 FROM guardians WHERE id=$1 AND school_id=$2', [g.id, s]);
+      if (ok.rowCount) {
+        if (name) await pool.query(
+          'UPDATE guardians SET full_name=$1, phone=COALESCE($2,phone), whatsapp=COALESCE($3,whatsapp) WHERE id=$4 AND school_id=$5',
+          [name, phone, wa, g.id, s]);
+        return g.id;
+      }
+    }
+    if (!name) return null;
+    if (phone) {
+      const f = await pool.query('SELECT id FROM guardians WHERE school_id=$1 AND phone=$2 LIMIT 1', [s, phone]);
+      if (f.rowCount) return f.rows[0].id;
+    }
+    const r = await pool.query('INSERT INTO guardians (school_id,full_name,phone,whatsapp) VALUES ($1,$2,$3,$4) RETURNING id', [s, name, phone, wa]);
+    return r.rows[0].id;
+  }
+
+  // ----- settings -----
+  app.get('/api/school/settings', ...admin, wrap(async (req, res) => {
+    const s = req.user.school_id;
+    const r = await pool.query('SELECT admission_prefix FROM schools WHERE id=$1', [s]);
+    res.json({ admission_prefix: r.rows[0].admission_prefix || '', current: await prefixOf(s) });
+  }));
+  app.put('/api/school/settings', ...admin, wrap(async (req, res) => {
+    await pool.query('UPDATE schools SET admission_prefix=$1 WHERE id=$2', [clean(req.body.admission_prefix), req.user.school_id]);
+    res.json({ ok: true });
+  }));
+
+  app.get('/api/students/next-no', ...admin, wrap(async (req, res) => {
+    const s = req.user.school_id;
+    const p = await prefixOf(s);
+    res.json({ admission_no: p + pad(await nextNum(s, p)) });
+  }));
+
+  app.get('/api/guardians', ...admin, wrap(async (req, res) => {
+    const q = clean(req.query.q);
+    if (!q) return res.json([]);
+    const r = await pool.query(
+      'SELECT id,full_name,phone,whatsapp FROM guardians WHERE school_id=$1 AND (full_name ILIKE $2 OR phone ILIKE $2) ORDER BY full_name LIMIT 20',
+      [req.user.school_id, '%' + q + '%']);
+    res.json(r.rows);
+  }));
+
+  // ----- students -----
   app.get('/api/students', auth, only('school_admin', 'teacher'), wrap(async (req, res) => {
     const p = [req.user.school_id];
     let w = 's.school_id=$1';
@@ -21,33 +86,52 @@ module.exports = (app, pool, auth, only, wrap) => {
     try {
       const r = await pool.query(
         `SELECT s.id, s.admission_no, s.full_name, s.gender, to_char(s.date_of_birth,'YYYY-MM-DD') AS date_of_birth,
-                s.class_id, c.name AS class_name, c.stream
-         FROM students s LEFT JOIN classes c ON c.id=s.class_id
+                s.religion, s.mother_tongue, to_char(s.admission_date,'YYYY-MM-DD') AS admission_date,
+                s.class_id, c.name AS class_name, c.stream,
+                s.guardian_id, s.guardian_relationship, g.full_name AS guardian_name, g.phone AS guardian_phone, g.whatsapp AS guardian_whatsapp
+         FROM students s
+         LEFT JOIN classes c ON c.id=s.class_id
+         LEFT JOIN guardians g ON g.id=s.guardian_id
          WHERE ${w} ORDER BY s.full_name LIMIT 500`, p);
       res.json(r.rows);
     } catch (e) { fail(e, res); }
   }));
 
   app.post('/api/students', ...admin, wrap(async (req, res) => {
-    const { admission_no, full_name, gender, date_of_birth, class_id } = req.body;
-    if (!clean(admission_no) || !clean(full_name)) return res.status(400).json({ error: 'Name and admission number required' });
-    if (!(await classOk(clean(class_id), req.user.school_id))) return res.status(400).json({ error: 'Bad class' });
+    const s = req.user.school_id, b = req.body;
+    if (!clean(b.full_name)) return res.status(400).json({ error: 'Name required' });
+    if (!(await classOk(clean(b.class_id), s))) return res.status(400).json({ error: 'Bad class' });
+    let no = clean(b.admission_no);
+    if (!no) { const p = await prefixOf(s); no = p + pad(await nextNum(s, p)); }
     try {
+      const gid = await guardianId(s, b.guardian);
+      const rel = b.guardian ? clean(b.guardian.relationship) : null;
       const r = await pool.query(
-        'INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
-        [req.user.school_id, clean(admission_no), clean(full_name), clean(gender), clean(date_of_birth), clean(class_id)]);
+        `INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id,religion,mother_tongue,admission_date,guardian_id,guardian_relationship)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::date,CURRENT_DATE),$10,$11) RETURNING id`,
+        [s, no, clean(b.full_name), clean(b.gender), dt(b.date_of_birth), clean(b.class_id), clean(b.religion), clean(b.mother_tongue), dt(b.admission_date), gid, rel]);
       res.json(r.rows[0]);
     } catch (e) { fail(e, res); }
   }));
 
   app.put('/api/students/:id', ...admin, wrap(async (req, res) => {
-    const { admission_no, full_name, gender, date_of_birth, class_id } = req.body;
-    if (!clean(admission_no) || !clean(full_name)) return res.status(400).json({ error: 'Name and admission number required' });
-    if (!(await classOk(clean(class_id), req.user.school_id))) return res.status(400).json({ error: 'Bad class' });
+    const s = req.user.school_id, b = req.body;
+    if (!isId(req.params.id)) return res.status(400).json({ error: 'Bad request' });
+    if (!clean(b.admission_no) || !clean(b.full_name)) return res.status(400).json({ error: 'Name and admission number required' });
+    if (!(await classOk(clean(b.class_id), s))) return res.status(400).json({ error: 'Bad class' });
     try {
+      let gid = null, rel = null;
+      if (b.guardian && (clean(b.guardian.full_name) || isId(b.guardian.id))) {
+        gid = await guardianId(s, b.guardian);
+        rel = clean(b.guardian.relationship);
+      }
       await pool.query(
-        'UPDATE students SET admission_no=$1, full_name=$2, gender=$3, date_of_birth=$4, class_id=$5 WHERE id=$6 AND school_id=$7',
-        [clean(admission_no), clean(full_name), clean(gender), clean(date_of_birth), clean(class_id), req.params.id, req.user.school_id]);
+        `UPDATE students SET admission_no=$1, full_name=$2, gender=$3, date_of_birth=$4, class_id=$5,
+           religion=$6, mother_tongue=$7, admission_date=COALESCE($8::date,admission_date),
+           guardian_id=COALESCE($9,guardian_id), guardian_relationship=COALESCE($10,guardian_relationship)
+         WHERE id=$11 AND school_id=$12`,
+        [clean(b.admission_no), clean(b.full_name), clean(b.gender), dt(b.date_of_birth), clean(b.class_id),
+         clean(b.religion), clean(b.mother_tongue), dt(b.admission_date), gid, rel, req.params.id, s]);
       res.json({ ok: true });
     } catch (e) { fail(e, res); }
   }));
@@ -70,24 +154,29 @@ module.exports = (app, pool, auth, only, wrap) => {
       if (c.stream) map[n + ' - ' + c.stream.toLowerCase().trim()] = c.id;
       if (!map[n]) map[n] = c.id;
     });
+    const prefix = await prefixOf(s);
+    let n = await nextNum(s, prefix);
     let added = 0, skipped = 0;
     const errors = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i] || {};
-      const no = clean(r.admission_no), name = clean(r.full_name);
-      if (!no || !name) { errors.push('Row ' + (i + 2) + ': name or admission_no missing'); continue; }
+      const name = clean(r.full_name);
+      if (!name) { errors.push('Row ' + (i + 2) + ': name missing'); continue; }
       const cn = clean(r.class);
       let cid = null;
       if (cn) {
         cid = map[cn.toLowerCase()] || null;
         if (!cid) { errors.push('Row ' + (i + 2) + ': class "' + cn + '" not found'); continue; }
       }
-      const dob = clean(r.date_of_birth);
-      const d = dob && /^\d{4}-\d{2}-\d{2}$/.test(dob) ? dob : null;
       try {
+        const supplied = clean(r.admission_no);
+        const no = supplied || prefix + pad(n++);
+        const gname = clean(r.guardian_name);
+        const gid = gname ? await guardianId(s, { full_name: gname, phone: r.guardian_phone }) : null;
         const q = await pool.query(
-          'INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (school_id,admission_no) DO NOTHING',
-          [s, no, name, clean(r.gender), d, cid]);
+          `INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id,guardian_id,guardian_relationship,admission_date)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CURRENT_DATE) ON CONFLICT (school_id,admission_no) DO NOTHING`,
+          [s, no, name, clean(r.gender), dt(r.date_of_birth), cid, gid, clean(r.relationship)]);
         if (q.rowCount) added++; else skipped++;
       } catch (e) { errors.push('Row ' + (i + 2) + ': invalid data'); }
     }
