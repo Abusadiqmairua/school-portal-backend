@@ -149,5 +149,6 @@ require('./setup-routes')(app, pool, auth, only, wrap);
 require('./student-routes')(app, pool, auth, only, wrap);
 require('./score-routes')(app, pool, auth, only, wrap)
 require('./result-routes')(app, pool, auth, only, wrap);
+require('./fee-routes')(app, pool, auth, only, wrap);
 const PORT = process.env.PORT || 3000;
 seed().then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
