@@ -47,7 +47,7 @@ async function regView(){
   '<button onclick="save()">'+(editing?'Update':'Save')+'</button>'+
   (editing?'<button class="gray" onclick="go(\'list\')">Cancel</button>':'')+'</div>';
 }
-function findG(){
+async function refreshNo(){if(editing)return;try{const d=await api('/students/next-no?date='+$('ad').value);$('a').value=d.admission_no;}catch(e){}} function findG(){
   clearTimeout(timer);
   timer=setTimeout(async()=>{
     const q=$('gs')?$('gs').value.trim():'';
