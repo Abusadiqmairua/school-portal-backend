@@ -21,68 +21,7 @@ button.sm{width:auto;background:#fff;color:#15803d;padding:6px 12px;font-size:14
 </style></head><body>
 <header><b id="title">School Portal</b><button class="sm" id="out" style="display:none" onclick="logout()">Logout</button></header>
 <main id="app"></main>
-<script>
-const $=id=>document.getElementById(id);
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let token=localStorage.getItem('token');
-let me=JSON.parse(localStorage.getItem('me')||'null');
-let school=JSON.parse(localStorage.getItem('school')||'null');
-
-async function api(path,method,body){
-  const r=await fetch('/api'+path,{method:method||'GET',
-    headers:Object.assign({'Content-Type':'application/json'},token?{Authorization:'Bearer '+token}:{}),
-    body:body?JSON.stringify(body):undefined});
-  const d=await r.json().catch(()=>({}));
-  if(r.status===401&&token){logout();throw new Error('Please login again');}
-  if(!r.ok)throw new Error(d.error||'Error');
-  return d;
-}
-function msg(id,text,ok){$(id).innerHTML='<p class="'+(ok?'ok':'err')+'">'+esc(text)+'</p>';}
-function logout(){localStorage.clear();token=null;me=null;school=null;render();}
-
-function render(){
-  $('out').style.display=token?'block':'none';
-  $('title').textContent=school?school.name:'School Portal';
-  if(!token)return loginView();
-  if(me.role==='super_admin')return superView();
-  if(me.role==='school_admin')return adminView();
-  if(me.role==='accountant')return accountantView();
-  $('app').innerHTML='<div class="card"><h2>Welcome, '+esc(me.name)+'</h2><p class="muted">Role: '+esc(me.role)+'</p><a href="/scores.html"><button>Enter scores</button></a></div>';
-}
-
-function accountantView(){
-  $('app').innerHTML='<div class="card"><h2>Welcome, '+esc(me.name)+'</h2><p class="muted">Role: accountant</p><a href="/fees.html"><button>Fees</button></a></div>';
-}
-
-function loginView(){
-  $('app').innerHTML='<div class="card"><h2>Login</h2><div id="m"></div>'+
-  '<input id="e" type="email" placeholder="Email" autocomplete="username">'+
-  '<input id="p" type="password" placeholder="Password" autocomplete="current-password">'+
-  '<button onclick="doLogin()">Login</button></div>';
-}
-async function doLogin(){
-  try{
-    const d=await api('/login','POST',{email:$('e').value.trim(),password:$('p').value});
-    token=d.token;me=d.user;school=d.school;
-    localStorage.setItem('token',token);
-    localStorage.setItem('me',JSON.stringify(me));
-    localStorage.setItem('school',JSON.stringify(school));
-    render();
-  }catch(e){msg('m',e.message);}
-}
-
-function superView(){
-  $('app').innerHTML='<div class="card"><h2>Add a school</h2><div id="m"></div>'+
-  '<input id="sn" placeholder="School name">'+
-  '<input id="sc" placeholder="School code (e.g. aytam)">'+
-  '<input id="an" placeholder="Admin full name">'+
-  '<input id="ae" type="email" placeholder="Admin email">'+
-  '<input id="ap" type="text" placeholder="Admin password">'+
-  '<button onclick="addSchool()">Create school</button></div>'+
-  '<div class="card"><h2>Schools</h2><div id="list">Loading...</div></div>';
-  loadSchools();
-}
-async function loadSchools(){
-  try{
-    const r=await api('/schools');
-    $('list').innerHTML=r.length?r.map(s=>'<div class="row"><b>'+esc(s.name)+'</b><div class="muted">Code: '+esc(s.code)+'</div></div>').join(''):'
+<script src="/app.js"></script>
+<script src="/views.js"></script>
+<script>render();</script>
+</body></html>
