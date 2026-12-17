@@ -48,7 +48,8 @@ async function sessMode(){
   }catch(e){msg(e.message);}
 }
 
-function doPrint(){
+async function doPrint(){
+  try{const st=await api('/terms/status');const tt=st.find(x=>x.id===$('t').value);if(tt&&!tt.is_locked){msg('Lock this term in Result Processing first, then print or save as PDF.');window.scrollTo(0,0);return;}}catch(e){}
   const d=new Date().toISOString().slice(0,10).replace(/-/g,'');
   const cn=D?(D.cls.name+(D.cls.stream?'_'+D.cls.stream:'')).replace(/\s+/g,'_'):'';
   const tn=D?D.term.name.replace(/\s+/g,'_'):'';
