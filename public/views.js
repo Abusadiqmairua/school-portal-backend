@@ -55,3 +55,6 @@ async function addStaff(){
     adminView();msg('m','Staff added',true);
   }catch(e){msg('m',e.message);}
 }
+function parentView(){
+  $('app').innerHTML='<div class="card"><h2>Welcome, '+esc(me.name)+'</h2><p class="muted">Parent portal</p><a href="/parent.html"><button>Open parent portal</button></a></div>';
+}
