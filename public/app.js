@@ -28,7 +28,7 @@ if(me.role==='accountant')return accountantView(); if(me.role==='parent')return 
 
 function loginView(){
   $('app').innerHTML='<div class="card"><h2>Login</h2><div id="m"></div>'+
-  '<input id="e" type="email" placeholder="Email" autocomplete="username">'+
+  '<input id="e" type="text" placeholder="Email or phone number" autocomplete="username">'+
   '<input id="p" type="password" placeholder="Password" autocomplete="current-password">'+
   '<button onclick="doLogin()">Login</button></div>';
 }
