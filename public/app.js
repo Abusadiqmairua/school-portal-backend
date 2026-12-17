@@ -22,7 +22,7 @@ function render(){
   if(!token||!me)return loginView();
   if(me.role==='super_admin')return superView();
   if(me.role==='school_admin')return adminView();
-  if(me.role==='accountant')return accountantView();
+if(me.role==='accountant')return accountantView(); if(me.role==='parent')return parentView();
   $('app').innerHTML='<div class="card"><h2>Welcome, '+esc(me.name)+'</h2><p class="muted">Role: '+esc(me.role)+'</p><a href="/scores.html"><button>Enter scores</button></a><p></p><a href="/attendance.html"><button>Attendance</button></a><p></p><a href="/cardsetup.html"><button>Remarks</button></a></div>';
 }
 
