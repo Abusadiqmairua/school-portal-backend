@@ -30,7 +30,7 @@ function adminView(){
   $('app').innerHTML='<div class="card"><h2>School menu</h2>'+
   '<a href="/setup.html"><button>School setup</button></a><p></p>'+
   '<a href="/students.html"><button>Students</button></a><p></p>'+
-  '<a href="/assign.html"><button>Assign teachers</button></a><p></p>'+'<a href="/attendance.html"><button>Attendance</button></a><p></p>'+'<a href="/cardsetup.html"><button>Report card setup</button></a><p></p>'+'<a href="/extras.html"><button>Photos and class teachers</button></a><p></p>'+'<a href="/processing.html"><button>Result processing and promotion</button></a><p></p>'+
+  '<a href="/assign.html"><button>Assign teachers</button></a><p></p>'+'<a href="/attendance.html"><button>Attendance</button></a><p></p>'+'<a href="/cardsetup.html"><button>Report card setup</button></a><p></p>'+'<a href="/extras.html"><button>Photos and class teachers</button></a><p></p>'+'<a href="/processing.html"><button>Result processing and promotion</button></a><p></p>'+'<a href="/portal.html"><button>Parent portal and settings</button></a><p></p>'+
   '<a href="/scores.html"><button>Enter scores</button></a><p></p>'+
   '<a href="/results.html"><button>Results</button></a><p></p>'+
   '<a href="/fees.html"><button>Fees</button></a></div>'+
