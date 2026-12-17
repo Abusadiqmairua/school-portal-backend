@@ -50,23 +50,34 @@ async function seed() {
 // ---------- routes ----------
 app.use(express.static('public'));
 
-// Login (all roles)
+// Login (staff by email, parents by phone number)
 app.post('/api/login', wrap(async (req, res) => {
   const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
-  const r = await pool.query('SELECT * FROM users WHERE email=$1 AND is_active=true', [email.toLowerCase()]);
+  if (!email || !password) return res.status(400).json({ error: 'Login and password required' });
+  const idf = String(email).trim().toLowerCase();
+  const digits = idf.replace(/\D/g, '');
+  const ph = digits.startsWith('234') && digits.length === 13 ? '0' + digits.slice(3) : digits;
+  const r = await pool.query(
+    'SELECT * FROM users WHERE (lower(email)=$1 OR (phone IS NOT NULL AND phone=$2)) AND is_active=true',
+    [idf, ph]
+  );
   const u = r.rows[0];
   if (!u || !(await bcrypt.compare(password, u.password_hash)))
-    return res.status(401).json({ error: 'Wrong email or password' });
+    return res.status(401).json({ error: 'Wrong login or password' });
 
   let school = null;
   if (u.school_id) {
-    const s = await pool.query('SELECT id,name,code,logo_url,is_active FROM schools WHERE id=$1', [u.school_id]);
+    const s = await pool.query(
+      'SELECT id,name,code,logo_url,is_active,parent_portal_enabled FROM schools WHERE id=$1',
+      [u.school_id]
+    );
     school = s.rows[0];
     if (!school || !school.is_active) return res.status(403).json({ error: 'School is disabled' });
+    if (u.role === 'parent' && school.parent_portal_enabled === false)
+      return res.status(403).json({ error: 'The parent portal is switched off for this school' });
   }
   const token = jwt.sign(
-    { id: u.id, role: u.role, school_id: u.school_id, name: u.full_name },
+    { id: u.id, role: u.role, school_id: u.school_id, name: u.full_name, guardian_id: u.guardian_id },
     SECRET,
     { expiresIn: '7d' }
   );
@@ -136,10 +147,10 @@ app.post('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   }
 }));
 
-// School admin: list staff of own school
+// School admin: list staff of own school (parents are listed on the Parent portal page)
 app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   const r = await pool.query(
-    'SELECT id,full_name,email,role,is_active FROM users WHERE school_id=$1 ORDER BY full_name',
+    "SELECT id,full_name,email,role,is_active FROM users WHERE school_id=$1 AND role<>'parent' ORDER BY full_name",
     [req.user.school_id]
   );
   res.json(r.rows);
@@ -153,7 +164,9 @@ require('./result-routes')(app, pool, auth, only, wrap);
 require('./fee-routes')(app, pool, auth, only, wrap);
 require('./attendance-routes')(app, pool, auth, only, wrap);
 require('./card-routes')(app, pool, auth, only, wrap);
-
 require('./exact-routes')(app, pool, auth, only, wrap);
+require('./session-routes')(app, pool, auth, only, wrap);
+require('./portal-routes')(app, pool, auth, only, wrap);
+
 const PORT = process.env.PORT || 3000;
 seed().then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
