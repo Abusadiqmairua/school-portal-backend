@@ -147,6 +147,7 @@ app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
 
 require('./setup-routes')(app, pool, auth, only, wrap);
 require('./student-routes')(app, pool, auth, only, wrap);
+require('./processing-routes')(app, pool, auth, only, wrap);
 require('./score-routes')(app, pool, auth, only, wrap);
 require('./result-routes')(app, pool, auth, only, wrap);
 require('./fee-routes')(app, pool, auth, only, wrap);
