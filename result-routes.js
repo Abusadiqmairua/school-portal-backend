@@ -1,6 +1,10 @@
 module.exports = (app, pool, auth, only, wrap) => {
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
   const NEXT = { 'first term': 'Second Term', 'second term': 'Third Term' };
+  // students who belonged to the class during the term's session
+  const MEM = `(SELECT s2.id FROM students s2
+     LEFT JOIN enrollments e ON e.student_id=s2.id AND e.session_id=$4
+     WHERE s2.school_id=$1 AND COALESCE(e.class_id,s2.class_id)=$3 AND (s2.is_active=true OR e.id IS NOT NULL))`;
 
   app.get('/api/results/class', auth, only('school_admin'), wrap(async (req, res) => {
     const { class_id, term_id } = req.query;
@@ -19,15 +23,14 @@ module.exports = (app, pool, auth, only, wrap) => {
     ]);
     if (!cls.rowCount || !trm.rowCount) return res.status(404).json({ error: 'Class or term not found' });
 
-    const p = [s, term_id, class_id];
+    const p = [s, term_id, class_id, trm.rows[0].session_id];
     const [stu, sub, allSub, sco, gr, att, days, rem] = await Promise.all([
       pool.query(
         `SELECT id,admission_no,full_name,gender,to_char(date_of_birth,'DD Mon YYYY') AS dob,photo_url
-         FROM students WHERE school_id=$1 AND class_id=$2 AND is_active=true ORDER BY full_name`, [s, class_id]),
+         FROM students WHERE id IN ${MEM} AND $2::uuid IS NOT NULL ORDER BY full_name`, p),
       pool.query(
-        `SELECT DISTINCT b.id, b.name FROM scores sc
-         JOIN subjects b ON b.id=sc.subject_id JOIN students st ON st.id=sc.student_id
-         WHERE sc.school_id=$1 AND sc.term_id=$2 AND st.class_id=$3 ORDER BY b.name`, p),
+        `SELECT DISTINCT b.id, b.name FROM scores sc JOIN subjects b ON b.id=sc.subject_id
+         WHERE sc.school_id=$1 AND sc.term_id=$2 AND sc.student_id IN ${MEM} ORDER BY b.name`, p),
       pool.query(
         `SELECT b.id,b.name FROM subjects b
          WHERE b.school_id=$1 AND (b.section_id IS NULL
@@ -35,8 +38,7 @@ module.exports = (app, pool, auth, only, wrap) => {
            OR b.section_id=(SELECT section_id FROM classes WHERE id=$2)) ORDER BY b.name`, [s, class_id]),
       pool.query(
         `SELECT sc.student_id, sc.subject_id, sc.ca, sc.exam FROM scores sc
-         JOIN students st ON st.id=sc.student_id
-         WHERE sc.school_id=$1 AND sc.term_id=$2 AND st.class_id=$3`, p),
+         WHERE sc.school_id=$1 AND sc.term_id=$2 AND sc.student_id IN ${MEM}`, p),
       pool.query('SELECT grade,min_score,max_score,remark FROM grading_scales WHERE school_id=$1 ORDER BY min_score DESC', [s]),
       pool.query(
         `SELECT a.student_id,
@@ -44,15 +46,14 @@ module.exports = (app, pool, auth, only, wrap) => {
            COUNT(*) FILTER (WHERE a.status='absent') AS absent,
            COUNT(*) FILTER (WHERE a.status='late') AS late,
            COUNT(*) FILTER (WHERE a.status='excused') AS excused
-         FROM attendance a JOIN students st ON st.id=a.student_id
-         WHERE a.school_id=$1 AND a.term_id=$2 AND st.class_id=$3 GROUP BY a.student_id`, p),
+         FROM attendance a
+         WHERE a.school_id=$1 AND a.term_id=$2 AND a.student_id IN ${MEM} GROUP BY a.student_id`, p),
       pool.query(
-        `SELECT COUNT(DISTINCT a.att_date) AS days FROM attendance a JOIN students st ON st.id=a.student_id
-         WHERE a.school_id=$1 AND a.term_id=$2 AND st.class_id=$3`, p),
+        `SELECT COUNT(DISTINCT a.att_date) AS days FROM attendance a
+         WHERE a.school_id=$1 AND a.term_id=$2 AND a.student_id IN ${MEM}`, p),
       pool.query(
         `SELECT rr.student_id, rr.teacher_remark, rr.principal_remark FROM result_remarks rr
-         JOIN students st ON st.id=rr.student_id
-         WHERE rr.school_id=$1 AND rr.term_id=$2 AND st.class_id=$3`, p),
+         WHERE rr.school_id=$1 AND rr.term_id=$2 AND rr.student_id IN ${MEM}`, p),
     ]);
 
     const attendance = {}, remarks = {};
