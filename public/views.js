@@ -27,7 +27,7 @@ async function addSchool(){
 }
 
 function adminView(){
-  $('app').innerHTML='<div class="card"><h2>School menu</h2>'+
+  $('app').innerHTML='<div id="dash"></div><div class="card"><h2>School menu</h2>'+
   '<a href="/setup.html"><button>School setup</button></a><p></p>'+
   '<a href="/students.html"><button>Students</button></a><p></p>'+
   '<a href="/assign.html"><button>Assign teachers</button></a><p></p>'+'<a href="/attendance.html"><button>Attendance</button></a><p></p>'+'<a href="/cardsetup.html"><button>Report card setup</button></a><p></p>'+'<a href="/extras.html"><button>Photos and class teachers</button></a><p></p>'+'<a href="/processing.html"><button>Result processing and promotion</button></a><p></p>'+'<a href="/portal.html"><button>Parent portal and settings</button></a><p></p>'+
@@ -41,7 +41,7 @@ function adminView(){
   '<select id="fr"><option value="teacher">Teacher</option><option value="accountant">Accountant</option></select>'+
   '<button onclick="addStaff()">Add staff</button></div>'+
   '<div class="card"><h2>Staff</h2><div id="list">Loading...</div></div>';
-  loadStaff();
+  loadStaff();loadDash();
 }
 async function loadStaff(){
   try{
