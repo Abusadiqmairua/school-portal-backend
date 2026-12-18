@@ -173,4 +173,7 @@ require('./session-routes')(app, pool, auth, only, wrap);
 require('./portal-routes')(app, pool, auth, only, wrap);
 
 const PORT = process.env.PORT || 3000;
-seed().then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
+pool.on('error', (e) => console.error('DB pool error:', e.message));
+seed()
+  .catch((e) => console.error('Seed skipped:', e.message))
+  .then(() => app.listen(PORT, () => console.log('Running on ' + PORT)));
