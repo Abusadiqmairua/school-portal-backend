@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parent Portal</title>
+<style>
+@page{size:A4 portrait;margin:10mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header button{width:auto;background:#fff;color:#15803d;padding:6px 12px;font-size:14px;margin:0}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+select{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%;margin-bottom:8px}
+button.alt{background:#fff;color:#15803d;border:1px solid #15803d}
+.three{display:flex;gap:6px}.three button{flex:1;font-size:14px;padding:10px 4px}
+.row{padding:10px 0;border-top:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.muted{color:#6b7280;font-size:14px;margin:0 0 8px}
+.err{color:#b91c1c;margin:0 0 10px}.red{color:#b91c1c;font-weight:600}.grn{color:#15803d;font-weight:600}
+.warn{background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:12px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #cbd5e1;padding:5px 6px;text-align:center}
+td.l{text-align:left;white-space:nowrap}
+.page{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:18px;margin-bottom:16px;overflow-x:auto}
+.page h1{margin:0;text-align:center}
+.page .c{text-align:center;margin:2px 0}
+@media print{
+  body{background:#fff}
+  header,.ctl{display:none!important}
+  main{max-width:none;padding:0}
+  .page{border:0;margin:0;padding:0}
+}
+</style></head><body>
+<header><b id="sn">Parent Portal</b><button onclick="logout()">Logout</button></header>
+<main>
+<div id="m"></div>
+<div class="card ctl"><div id="kid"></div><select id="t"></select>
+<div class="three"><button onclick="showResult()">Results</button><button class="alt" onclick="showFees()">Fees</button><button class="alt" onclick="showAtt()">Attendance</button></div></div>
+<div id="out"></div>
+</main>
+<script src="/card.js"></script>
+<script src="/parent.js"></script>
+</body></html>
