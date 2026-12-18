@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admission Letters</title>
+<style>
+@page{size:A4 portrait;margin:14mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+input,select,textarea{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff;font-family:inherit}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%;margin-bottom:8px}
+button.alt{background:#fff;color:#15803d;border:1px solid #15803d}
+#tabs{display:flex;gap:6px;margin-bottom:14px}
+.tab{width:auto;background:#fff;color:#15803d;border:1px solid #15803d;padding:8px 14px;font-size:14px;margin:0}
+.tab.on{background:#15803d;color:#fff}
+.row{padding:10px 0;border-top:1px solid #eee;cursor:pointer}
+.muted{color:#6b7280;font-size:14px;margin:0 0 6px}
+.err{color:#b91c1c;margin:0 0 10px}.ok{color:#15803d;margin:0 0 10px}
+a{color:#fff}
+.letter{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:22px;margin-bottom:16px;font-size:14px;line-height:1.5;overflow-x:auto}
+.letter .hd{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;gap:8px;border-bottom:3px solid #15803d;padding-bottom:8px;margin-bottom:12px}
+.letter .lg{height:68px;width:68px;object-fit:contain}
+.letter .ph{height:84px;width:72px;object-fit:cover;border:1px solid #cbd5e1;border-radius:4px;justify-self:end}
+.letter h1{margin:0;text-align:center;color:#15803d;font-size:21px}
+.letter .c{text-align:center;margin:2px 0;font-size:13px}
+.letter .ti{text-align:center;font-weight:700;text-decoration:underline;margin:14px 0}
+.letter .bd{white-space:pre-line;margin:10px 0}
+.letter table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+.letter td,.letter th{border:1px solid #cbd5e1;padding:5px 8px;text-align:left}
+.letter th{background:#f1f5f9}
+.letter .sig{display:flex;justify-content:space-between;margin-top:34px}
+.letter .sig div{border-top:1px solid #1f2937;width:44%;padding-top:4px;font-size:12px;text-align:center}
+@media print{
+  body{background:#fff}
+  header,.ctl{display:none!important}
+  main{max-width:none;padding:0}
+  .letter{border:0;margin:0;padding:0;break-after:page}
+  .letter th{background:#f1f5f9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style></head><body>
+<header><b>Admission Letters</b><a href="/">Back</a></header>
+<main><div id="tabs" class="ctl"></div><div id="m" class="ctl"></div><div id="box"></div></main>
+<script src="/letters.js"></script>
+</body></html>
