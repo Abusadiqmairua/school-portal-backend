@@ -171,6 +171,7 @@ require('./card-routes')(app, pool, auth, only, wrap);
 require('./exact-routes')(app, pool, auth, only, wrap);
 require('./session-routes')(app, pool, auth, only, wrap);
 require('./portal-routes')(app, pool, auth, only, wrap);
+require('./parent-routes')(app, pool, auth, only, wrap);
 
 const PORT = process.env.PORT || 3000;
 pool.on('error', (e) => console.error('DB pool error:', e.message));
