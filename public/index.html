@@ -19,8 +19,20 @@ button.sm{width:auto;background:#fff;color:#15803d;padding:6px 12px;font-size:14
 .muted{color:#6b7280;font-size:14px}
 .err{color:#b91c1c;margin:0 0 10px}
 .ok{color:#15803d;margin:0 0 10px}
+.lcard{background:#fff;border-radius:18px;padding:28px 22px;margin:24px 0;box-shadow:0 2px 12px #0001;text-align:center}
+.lbadge{width:104px;height:104px;margin:0 auto 14px;background:#fff;border-radius:22px;box-shadow:0 2px 10px #0002;display:flex;align-items:center;justify-content:center}
+.lbadge img{max-width:84px;max-height:84px;object-fit:contain}
+.lcard h1{margin:0 0 6px;font-size:28px;line-height:1.2;color:#111827}
+.lcard .mo{margin:0 0 14px;font-style:italic;color:#4b5563}
+.lcard .sub{margin:0 0 18px;font-size:17px;color:#1f2937}
+.lcard label{display:block;text-align:left;font-weight:600;margin:0 0 6px;font-size:15px}
+.lcard input{padding:14px;border-radius:12px;margin-bottom:16px}
+.lcard .fg{display:block;text-align:right;margin:-6px 0 16px;color:#166534;font-weight:700;font-size:14px;text-decoration:none}
+.lcard .si{background:#166534;border-radius:12px;padding:15px;font-weight:700;box-shadow:0 2px 6px #0003}
+.lcard .ft{margin-top:22px;padding-top:14px;border-top:1px solid #e5e7eb;font-size:14px;color:#6b7280}
+.lcard .ft a{color:#6b7280}
 </style></head><body>
-<header><b id="title">School Portal</b><div id="out" style="display:none"><div style="display:flex;gap:12px;align-items:center"><a href="/profile.html">Profile</a><button class="sm" onclick="logout()">Logout</button></div></div></header>
+<header id="hd"><b id="title">School Portal</b><div id="out" style="display:none"><div style="display:flex;gap:12px;align-items:center"><a href="/profile.html">Profile</a><button class="sm" onclick="logout()">Logout</button></div></div></header>
 <main id="app"></main>
 <script src="/app.js"></script>
 <script src="/views.js"></script>
