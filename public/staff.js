@@ -13,6 +13,21 @@ async function api(path,method,body){
   return d;
 }
 function msg(t,ok){$('m').innerHTML=t?'<p class="'+(ok?'ok':'err')+'">'+esc(t)+'</p>':'';window.scrollTo(0,0);}
+const IN='style="width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff"';
+const BT='style="background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%"';
+$('list').closest('.card').insertAdjacentHTML('beforebegin','<div class="card"><h2>Add staff</h2>'+
+  '<input id="fn" placeholder="Full name" '+IN+'><input id="fe" type="email" placeholder="Email" '+IN+'>'+
+  '<input id="fp" type="text" placeholder="Password (at least 6 characters)" '+IN+'>'+
+  '<select id="fr" '+IN+'><option value="teacher">Teacher</option><option value="accountant">Accountant</option></select>'+
+  '<button onclick="addStaff()" '+BT+'>Add staff</button></div>');
+
+async function addStaff(){
+  try{
+    await api('/users','POST',{full_name:$('fn').value.trim(),email:$('fe').value.trim(),password:$('fp').value,role:$('fr').value});
+    ['fn','fe','fp'].forEach(i=>$(i).value='');
+    await load();msg('Staff added',true);
+  }catch(e){msg(e.message);}
+}
 async function load(){
   list=await api('/staff-list');
   $('list').innerHTML=list.map(u=>{
