@@ -60,7 +60,7 @@ app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
   fs.readFile(pathMod.join(__dirname, 'public', f), 'utf8', (e, html) => {
     if (e) return next();
     res.set('Cache-Control', 'no-cache').type('html')
-      .send(html.replace('</body>', '<script src="/nav.js?v=1"></script></body>'));
+      .send(html.replace('</body>', '<script src="/nav.js?v=1"></script><script src="/bell.js?v=1"></script></body>
   });
 });
 app.use(express.static('public'));
