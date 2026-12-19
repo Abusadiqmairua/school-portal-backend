@@ -52,6 +52,7 @@ async function seed() {
 }
 
 // ---------- routes ----------
+require('./safety-routes')(app, pool, auth, only, wrap);
 const fs = require('fs');
 const pathMod = require('path');
 app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
