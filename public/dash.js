@@ -19,6 +19,10 @@ async function loadDash(){
         '<div class="row"><span>Outstanding</span><b style="color:#b91c1c">'+dmoney(out)+'</b></div></div>';
     }
     if(d.recent.length)h+='<div class="card"><h2>Recent payments</h2>'+d.recent.map(r=>'<div class="row"><span>'+esc(r.full_name)+'<div class="muted">'+esc(r.paid_on)+'</div></span><b>'+dmoney(r.amount)+'</b></div>').join('')+'</div>';
+    let act=[];
+    try{act=await api('/audit?limit=5');}catch(e){}
+    h+='<div class="card"><h2>Recent activity</h2>'+(act.length?act.map(x=>'<div class="row"><span><b>'+esc(x.action)+'</b>'+(x.detail?' · '+esc(x.detail):'')+'<div class="muted">'+esc(x.user_name)+' · '+esc(x.at)+'</div></span></div>').join(''):'<p class="muted">No activity yet.</p>')+
+      '<p style="margin:10px 0 0"><a href="/safety.html#audit" style="color:#15803d;font-weight:700">View full audit log →</a></p></div>';
     box.innerHTML=h;
   }catch(e){}
 }
