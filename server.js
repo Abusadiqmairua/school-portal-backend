@@ -53,6 +53,7 @@ async function seed() {
 
 // ---------- routes ----------
 app.use(express.static('public'));
+require('./login-routes')(app, pool, auth, only, wrap);
 
 // Login (staff by email, parents by phone number)
 app.post('/api/login', wrap(async (req, res) => {
