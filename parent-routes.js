@@ -141,7 +141,7 @@ module.exports = (app, pool, auth, only, wrap) => {
          WHERE c.id=$1 AND c.school_id=$2`, [classId, s]),
       pool.query(`SELECT COUNT(*) AS n FROM students WHERE id IN ${MEM}`, m3),
       pool.query(
-        `SELECT sc.student_id,sc.subject_id,sc.ca,sc.exam,b.name AS subject_name
+        `SELECT sc.student_id,sc.subject_id,sc.ca,sc.exam,sc.parts,b.name AS subject_name
          FROM scores sc JOIN subjects b ON b.id=sc.subject_id
          WHERE sc.school_id=$1 AND sc.term_id=$4 AND sc.student_id IN ${MEM}`, m4),
       pool.query('SELECT grade,min_score,max_score,remark FROM grading_scales WHERE school_id=$1 ORDER BY min_score DESC', [s]),
