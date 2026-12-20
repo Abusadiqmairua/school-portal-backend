@@ -77,3 +77,9 @@ function card(r){
    '<div class="ft">This result is only valid with the official school stamp and authorised signature of the Headmaster/Principal.</div>'+
    '<div class="ft2">'+esc(foot)+'</div></div>';
       }
+function aHead(){
+  return (D.assessments||[]).map(a=>'<th>'+esc(String(a.name).toUpperCase())+'<br>/'+a.max_score+'</th>').join('');
+}
+function aCells(x){
+  return (D.assessments||[]).map(a=>'<td>'+(x.vals&&x.vals[a.id]!=null?r1(x.vals[a.id]):'')+'</td>').join('');
+}
