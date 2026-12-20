@@ -79,7 +79,7 @@ function gradeOf(x){
 }
 function compute(){
   const sc={};
-  D.scores.forEach(x=>{(sc[x.student_id]=sc[x.student_id]||{})[x.subject_id]={ca:x.ca,exam:x.exam,total:x.ca+x.exam};});
+  D.scores.forEach(x=>{(sc[x.student_id]=sc[x.student_id]||{})[x.subject_id]={ca:x.ca,exam:x.exam,total:x.ca+x.exam,vals:x.vals||{}};});
   rows=D.students.map(s=>{
     const m=sc[s.id]||{};const keys=Object.keys(m);
     const total=keys.reduce((a,k)=>a+m[k].total,0);
