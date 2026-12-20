@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grading and Scoring</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+input[type=text],input[type=number]{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%;margin-bottom:8px}
+button.alt{background:#fff;color:#15803d;border:1px solid #15803d}
+.gr{display:grid;grid-template-columns:52px 62px 62px 1fr 34px;gap:6px;margin-bottom:8px;align-items:center}
+.gr button{width:auto;background:#fff;color:#b91c1c;border:1px solid #b91c1c;padding:6px;margin:0;font-size:14px}
+.hd{font-size:12px;color:#6b7280}
+label.chk{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px}
+label.chk input{width:20px;height:20px;margin:2px 0 0;flex:none}
+.muted{color:#6b7280;font-size:14px;margin:0 0 8px}
+.err{color:#b91c1c;margin:0 0 10px}.ok{color:#15803d;margin:0 0 10px}
+a{color:#fff}
+</style></head><body>
+<header><b>Grading and Scoring</b><a href="/">Back</a></header>
+<main><div id="m"></div><div id="box"></div></main>
+<script src="/grading.js"></script>
+</body></html>
