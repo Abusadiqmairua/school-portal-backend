@@ -141,7 +141,7 @@ function card(r){
     const x=r.m[b.id];
     if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     const gg=gradeOf(x.total);
-    return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><td>'+r1(x.ca)+'</td><td>'+r1(x.exam)+'</td><td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
+    return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><'+aCells(x)+'<td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
   }).join('');
   const nf=D.next&&D.next.fees>0?D.next.fees:(D.term.next_term_fee?Number(D.term.next_term_fee):0);
   const info=[['Student Name','<b>'+esc(r.full_name)+'</b>'],['Session',esc(D.term.session_name)],['Admission No.','<b>'+esc(r.admission_no)+'</b>'],['Term',esc(D.term.name)],
