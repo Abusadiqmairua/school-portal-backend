@@ -139,7 +139,7 @@ function card(r){
   const rm=D.remarks[r.id]||{};
   const trs=D.subjects.map(b=>{
     const x=r.m[b.id];
-    if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td>'+'<td></td>'.repeat(4+(D.assessments||[]).length)+'</tr>';
     const gg=gradeOf(x.total);
     return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><'+aCells(x)+'<td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
   }).join('');
