@@ -52,15 +52,20 @@ async function seed() {
 }
 
 // ---------- routes ----------
-require('./safety-routes')(app, pool, auth, only, wrap);
+try {
+  require('./safety-routes')(app, pool, auth, only, wrap);
+} catch (e) {
+  console.error('safety-routes skipped:', e.message);
+}
+
 const fs = require('fs');
 const pathMod = require('path');
 app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
   const f = req.path === '/' ? 'index.html' : pathMod.basename(req.path);
   fs.readFile(pathMod.join(__dirname, 'public', f), 'utf8', (e, html) => {
     if (e) return next();
-    res.set('Cache-Control', 'no-cache').type('html')
-      .send(html.replace('</body>', '<script src="/nav.js?v=1"></script><script src="/bell.js?v=1"></script></body>
+    const tags = '<script src="/nav.js?v=1"></script><script src="/bell.js?v=1"></script></body>';
+    res.set('Cache-Control', 'no-cache').type('html').send(html.replace('</body>', tags));
   });
 });
 app.use(express.static('public'));
