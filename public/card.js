@@ -49,9 +49,9 @@ function card(r){
   const rm=D.remarks[r.id]||{};
   const trs=D.subjects.map(b=>{
     const x=r.m[b.id];
-    if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td>'+'<td></td>'.repeat(4+(D.assessments||[]).length)+'</tr>';
     const gg=gradeOf(x.total);
-    return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><td>'+r1(x.ca)+'</td><td>'+r1(x.exam)+'</td><td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
+    return '<tr><td class="l"><b>'+esc(b.name)+'</b></td>'+aCells(x)+'<td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
   }).join('');
   const nf=D.next&&D.next.fees>0?D.next.fees:(D.term.next_term_fee?Number(D.term.next_term_fee):0);
   const info=[['Student Name','<b>'+esc(r.full_name)+'</b>'],['Session',esc(D.term.session_name)],['Admission No.','<b>'+esc(r.admission_no)+'</b>'],['Term',esc(D.term.name)],
@@ -64,7 +64,7 @@ function card(r){
    '<div class="tw"><span class="tt">STUDENT ACADEMIC REPORT — '+esc(D.term.name.toUpperCase())+' '+esc(D.term.session_name)+'</span></div>'+
    '<div class="info">'+info.map(x=>'<div><span>'+x[0]+':</span>'+x[1]+'</div>').join('')+'</div>'+
    '<h3>ACADEMIC PERFORMANCE</h3>'+
-   '<table><tr><th>SUBJECT</th><th>CA 1<br>/40</th><th>EXAMS<br>/60</th><th>TOTAL<br>/100</th><th>GRADE</th><th>REMARK</th><th>POSITION</th></tr>'+trs+'</table>'+
+   '<table><tr><th>SUBJECT</th>'+aHead()+'<th>TOTAL<br>/100</th><th>GRADE</th><th>REMARK</th><th>POSITION</th></tr>'+trs+'</table>'+
    '<div class="sum"><div>TOTAL SCORE<b>'+(r.n?r1(r.total)+' / '+(r.n*100):'-')+'</b></div><div>AVERAGE SCORE<b>'+(r.n?r1(r.avg)+'%':'-')+'</b></div><div>POSITION IN CLASS<b>'+(r.pos||'-')+'</b></div><div>CLASS SIZE<b>'+D.students.length+'</b></div><div>OVERALL GRADE<b>'+g.grade+(g.remark?' — '+esc(g.remark):'')+'</b></div></div>'+
    '<h3>ATTENDANCE RECORD — '+esc(D.term.name.toUpperCase())+' '+esc(D.term.session_name)+'</h3>'+
    '<table><tr><th>TOTAL SCHOOL DAYS</th><th>DAYS PRESENT</th><th>DAYS ABSENT</th><th>DAYS LATE</th><th>DAYS EXCUSED</th><th>ATTENDANCE %</th><th>STATUS</th></tr>'+
