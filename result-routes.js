@@ -1,7 +1,8 @@
+const { getAssessments, valuesOf } = require('./assess-lib');
+
 module.exports = (app, pool, auth, only, wrap) => {
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
   const NEXT = { 'first term': 'Second Term', 'second term': 'Third Term' };
-  // students who belonged to the class during the term's session
   const MEM = `(SELECT s2.id FROM students s2
      LEFT JOIN enrollments e ON e.student_id=s2.id AND e.session_id=$4
      WHERE s2.school_id=$1 AND COALESCE(e.class_id,s2.class_id)=$3 AND (s2.is_active=true OR e.id IS NOT NULL))`;
@@ -22,6 +23,7 @@ module.exports = (app, pool, auth, only, wrap) => {
          FROM terms t JOIN sessions se ON se.id=t.session_id WHERE t.id=$1 AND t.school_id=$2`, [term_id, s]),
     ]);
     if (!cls.rowCount || !trm.rowCount) return res.status(404).json({ error: 'Class or term not found' });
+    const A = await getAssessments(pool, s);
 
     const p = [s, term_id, class_id, trm.rows[0].session_id];
     const [stu, sub, allSub, sco, gr, att, days, rem] = await Promise.all([
@@ -37,7 +39,7 @@ module.exports = (app, pool, auth, only, wrap) => {
            OR (SELECT section_id FROM classes WHERE id=$2) IS NULL
            OR b.section_id=(SELECT section_id FROM classes WHERE id=$2)) ORDER BY b.name`, [s, class_id]),
       pool.query(
-        `SELECT sc.student_id, sc.subject_id, sc.ca, sc.exam FROM scores sc
+        `SELECT sc.student_id, sc.subject_id, sc.ca, sc.exam, sc.parts FROM scores sc
          WHERE sc.school_id=$1 AND sc.term_id=$2 AND sc.student_id IN ${MEM}`, p),
       pool.query('SELECT grade,min_score,max_score,remark FROM grading_scales WHERE school_id=$1 ORDER BY min_score DESC', [s]),
       pool.query(
@@ -88,7 +90,10 @@ module.exports = (app, pool, auth, only, wrap) => {
       students: stu.rows,
       subjects: sub.rows,
       all_subjects: all,
-      scores: sco.rows.map((r) => ({ student_id: r.student_id, subject_id: r.subject_id, ca: Number(r.ca), exam: Number(r.exam) })),
+      scores: sco.rows.map((r) => ({
+        student_id: r.student_id, subject_id: r.subject_id, ca: Number(r.ca), exam: Number(r.exam), vals: valuesOf(r, A),
+      })),
+      assessments: A,
       grading: gr.rows,
       attendance,
       days: Number(days.rows[0].days),
