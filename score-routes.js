@@ -17,10 +17,13 @@ module.exports = (app, pool, auth, only, wrap) => {
   async function canEnter(req, class_id, subject_id, term_id) {
     if (!(await ownsAll(req.user.school_id, class_id, subject_id, term_id))) return 'Bad request';
     if (req.user.role === 'teacher') {
-      const a = await pool.query(
-        'SELECT 1 FROM teacher_assignments WHERE teacher_id=$1 AND class_id=$2 AND subject_id=$3 AND school_id=$4',
-        [req.user.id, class_id, subject_id, req.user.school_id]);
-      if (!a.rowCount) return 'You are not assigned to this class and subject';
+      const f = await pool.query('SELECT restrict_scores FROM schools WHERE id=$1', [req.user.school_id]);
+      if (f.rows[0] && f.rows[0].restrict_scores) {
+        const a = await pool.query(
+          'SELECT 1 FROM teacher_assignments WHERE teacher_id=$1 AND class_id=$2 AND subject_id=$3 AND school_id=$4',
+          [req.user.id, class_id, subject_id, req.user.school_id]);
+        if (!a.rowCount) return 'You are not assigned to this class and subject';
+      }
     }
     return null;
   }
