@@ -1,3 +1,4 @@
+const { getAssessments, valuesOf } = require('./assess-lib');
 module.exports = (app, pool, auth, only, wrap) => {
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
   const NEXT = { 'first term': 'Second Term', 'second term': 'Third Term' };
