@@ -26,6 +26,8 @@ module.exports = (app, pool, auth, only, wrap) => {
     [/^POST \/api\/parents\/create$/, () => ['Created parent login(s)', '']],
     [/^POST \/api\/parents\/reset$/, () => ['Reset a parent password', '']],
     [/^PUT \/api\/school\/portal$/, () => ['Changed portal settings', '']],
+    [/^PUT \/api\/grading$/, () => ['Changed the grading scale', '']],
+    [/^PUT \/api\/school\/scoring$/, (b) => ['Changed score entry rule', b.restrict_scores ? 'Only assigned teachers' : 'Any teacher']],
     [/^PUT \/api\/school\/profile$/, () => ['Changed school details', '']],
     [/^PUT \/api\/school\/settings$/, () => ['Changed admission number prefix', '']],
     [/^PUT \/api\/letter\/template$/, () => ['Changed admission letter wording', '']],
