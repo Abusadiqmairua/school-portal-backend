@@ -189,7 +189,7 @@ module.exports = (app, pool, auth, only, wrap) => {
     res.json({
       status: 'ok',
       D: {
-        school: sch.rows[0], cls: cls.rows[0],
+        assessments: A, school: sch.rows[0], cls: cls.rows[0],
         term: { name: term.name, session_name: term.session_name, resumption_date: term.resumption_date, next_term_fee: term.next_term_fee },
         next, class_size: Number(cnt.rows[0].n),
         subjects: Object.keys(names).map((id) => ({ id, name: names[id] })).sort((x, y) => x.name.localeCompare(y.name)),
