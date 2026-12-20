@@ -1,3 +1,5 @@
+const { getAssessments, valuesOf } = require('./assess-lib');
+
 module.exports = (app, pool, auth, only, wrap) => {
   const admin = [auth, only('school_admin')];
   const staff = [auth, only('school_admin', 'teacher')];
@@ -73,15 +75,23 @@ module.exports = (app, pool, auth, only, wrap) => {
     const bad = await canEnter(req, class_id, subject_id, term_id);
     if (bad) return res.status(403).json({ error: bad });
     const s = req.user.school_id;
+    const A = await getAssessments(pool, s);
     const st = await pool.query(
-      `SELECT s.id AS student_id, s.admission_no, s.full_name, sc.ca, sc.exam
+      `SELECT s.id AS student_id, s.admission_no, s.full_name, sc.ca, sc.exam, sc.parts
        FROM students s
        LEFT JOIN scores sc ON sc.student_id=s.id AND sc.subject_id=$2 AND sc.term_id=$3
        WHERE s.school_id=$4 AND s.class_id=$1 AND s.is_active=true
        ORDER BY s.full_name`, [class_id, subject_id, term_id, s]);
     const g = await pool.query(
       'SELECT grade,min_score,max_score,remark FROM grading_scales WHERE school_id=$1 ORDER BY min_score DESC', [s]);
-    res.json({ students: st.rows, grading: g.rows });
+    res.json({
+      students: st.rows.map((r) => ({
+        student_id: r.student_id, admission_no: r.admission_no, full_name: r.full_name,
+        vals: r.ca != null || r.exam != null || r.parts ? valuesOf(r, A) : {},
+      })),
+      grading: g.rows,
+      assessments: A,
+    });
   }));
 
   app.post('/api/scores', ...staff, wrap(async (req, res) => {
@@ -92,26 +102,33 @@ module.exports = (app, pool, auth, only, wrap) => {
     if (!rows.length || rows.length > 300) return res.status(400).json({ error: 'No scores to save' });
 
     const s = req.user.school_id;
+    const A = await getAssessments(pool, s);
     const valid = await pool.query('SELECT id FROM students WHERE school_id=$1 AND class_id=$2', [s, class_id]);
     const ok = new Set(valid.rows.map((r) => r.id));
-    const sid = [], ca = [], ex = [];
+    const sid = [], cas = [], exs = [], ps = [];
     for (const r of rows) {
       if (!r || !ok.has(r.student_id)) continue;
-      if (blank(r.ca) && blank(r.exam)) continue;
-      const c = blank(r.ca) ? 0 : Number(r.ca);
-      const e = blank(r.exam) ? 0 : Number(r.exam);
-      if (isNaN(c) || c < 0 || c > 40) return res.status(400).json({ error: 'CA must be between 0 and 40' });
-      if (isNaN(e) || e < 0 || e > 60) return res.status(400).json({ error: 'Exam must be between 0 and 60' });
-      sid.push(r.student_id); ca.push(c); ex.push(e);
+      const v = r.vals && typeof r.vals === 'object' ? r.vals : {};
+      if (A.every((a) => blank(v[a.id]))) continue;
+      let ca = 0, ex = 0;
+      const parts = {};
+      for (const a of A) {
+        const x = blank(v[a.id]) ? 0 : Number(v[a.id]);
+        if (isNaN(x) || x < 0 || x > a.max_score)
+          return res.status(400).json({ error: a.name + ' must be between 0 and ' + a.max_score });
+        parts[a.id] = x;
+        if (a.kind === 'exam') ex += x; else ca += x;
+      }
+      sid.push(r.student_id); cas.push(ca); exs.push(ex); ps.push(JSON.stringify(parts));
     }
     if (!sid.length) return res.status(400).json({ error: 'Enter at least one score' });
     await pool.query(
-      `INSERT INTO scores (school_id,student_id,subject_id,term_id,ca,exam,entered_by)
-       SELECT $1, x.sid, $2, $3, x.ca, x.ex, $4
-       FROM unnest($5::uuid[], $6::numeric[], $7::numeric[]) AS x(sid,ca,ex)
+      `INSERT INTO scores (school_id,student_id,subject_id,term_id,ca,exam,entered_by,parts)
+       SELECT $1, x.sid, $2, $3, x.ca, x.ex, $4, x.p::jsonb
+       FROM unnest($5::uuid[], $6::numeric[], $7::numeric[], $8::text[]) AS x(sid,ca,ex,p)
        ON CONFLICT (student_id,subject_id,term_id)
-       DO UPDATE SET ca=EXCLUDED.ca, exam=EXCLUDED.exam, entered_by=EXCLUDED.entered_by`,
-      [s, subject_id, term_id, req.user.id, sid, ca, ex]);
+       DO UPDATE SET ca=EXCLUDED.ca, exam=EXCLUDED.exam, entered_by=EXCLUDED.entered_by, parts=EXCLUDED.parts`,
+      [s, subject_id, term_id, req.user.id, sid, cas, exs, ps]);
     res.json({ saved: sid.length });
   }));
 };
