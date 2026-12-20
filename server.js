@@ -177,6 +177,11 @@ app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
+try {
+  require('./summary-routes')(app, pool, auth, only, wrap);
+} catch (e) {
+  console.error('summary-routes skipped:', e.message);
+}
 require('./setup-routes')(app, pool, auth, only, wrap);
 require('./student-routes')(app, pool, auth, only, wrap);
 require('./processing-routes')(app, pool, auth, only, wrap);
