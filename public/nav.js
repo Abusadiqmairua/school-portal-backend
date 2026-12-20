@@ -41,9 +41,9 @@ html.nb-bell #nb-bellbox{display:block}
       L('Dashboard','/','🏠'),
       C('STUDENTS',[L('Students','/students.html','👥'),L('Photos & class teachers','/extras.html','📷'),L('Admission letters','/letters.html','✉️')]),
       C('ATTENDANCE',[L('Attendance','/attendance.html','✅')]),
-      C('SCORES & RESULTS',[L('Enter scores','/scores.html','📝'),L('Results & broadsheet','/results.html','📄'),L('Report card setup','/cardsetup.html','🧾'),L('Result processing & promotion','/processing.html','🛡️')]),
+      C('SCORES & RESULTS',[L('Enter scores','/scores.html','📝'),L('Results & broadsheet','/results.html','📄'),L('Report card setup','/cardsetup.html','🧾'),L('Result summary','/summary.html','📊'),L('Result processing & promotion','/processing.html','🛡️')]),
       C('FEES & FINANCE',[L('Fees','/fees.html','💰')]),
-      C('ACADEMIC SETUP',[L('School setup','/setup.html','⚙️'),L('Assign teachers','/assign.html','👩‍🏫')]),
+      C('ACADEMIC SETUP',[L('School setup','/setup.html','⚙️'),L('Assign teachers','/assign.html','👩‍🏫'),L('Grading & scoring','/grading.html','🎯')]),
       C('ADMINISTRATION',[L('Backup & audit log','/safety.html','🗄️'),L('Manage staff','/staff.html','🔑'),L('Parent portal & settings','/portal.html','🌐'),L('My profile','/profile.html','👤')])
     ],
     teacher:[
