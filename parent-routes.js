@@ -155,6 +155,7 @@ module.exports = (app, pool, auth, only, wrap) => {
       pool.query('SELECT teacher_remark,principal_remark FROM result_remarks WHERE student_id=$1 AND term_id=$2', [st.id, term.id]),
     ]);
 
+    const A = await getAssessments(pool, s);
     const names = {}, by = {};
     sco.rows.forEach((r) => {
       names[r.subject_id] = r.subject_name;
