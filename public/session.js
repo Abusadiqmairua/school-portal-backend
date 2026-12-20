@@ -66,3 +66,9 @@ async function doPrint(){
   window.print();
   setTimeout(()=>{document.title=old;},1500);
 }
+function aHead(){
+  return (D.assessments||[]).map(a=>'<th>'+esc(String(a.name).toUpperCase())+'<br>/'+a.max_score+'</th>').join('');
+}
+function aCells(x){
+  return (D.assessments||[]).map(a=>'<td>'+(x.vals&&x.vals[a.id]!=null?r1(x.vals[a.id]):'')+'</td>').join('');
+}
