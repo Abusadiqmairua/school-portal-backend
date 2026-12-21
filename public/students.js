@@ -151,3 +151,10 @@ async function savePx(){
     await loadStudents();show();
   }catch(e){$('box').textContent=e.message;}
 })();
+function tplStudents(){
+  const text='admission_no,full_name,gender,date_of_birth,class,guardian_name,guardian_phone,relationship\r\n,Example Pupil,Male,2015-03-21,Primary 5,Example Guardian,08030000000,Father\r\n';
+  const b=new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'});
+  const u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download='students-template.csv';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
