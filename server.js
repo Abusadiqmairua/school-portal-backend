@@ -58,6 +58,11 @@ try {
   console.error('safety-routes skipped:', e.message);
 }
 
+try {
+  require('./people-routes')(app, pool, auth, only, wrap);
+} catch (e) {
+  console.error('people-routes skipped:', e.message);
+}
 const fs = require('fs');
 const pathMod = require('path');
 app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
