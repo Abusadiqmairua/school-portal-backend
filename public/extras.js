@@ -3,7 +3,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const token=localStorage.getItem('token');
 let me=null;try{me=JSON.parse(localStorage.getItem('me')||'null');}catch(e){}
 if(!token||!me||me.role!=='school_admin')location.href='/';
-let tab='teach',classes=[],pRows=[];
+let tab='teach',pRows=[];
 const cname=c=>c.name+(c.stream?' - '+c.stream:'');
 
 async function api(path,method,body){
@@ -24,14 +24,13 @@ function show(){
 async function teachView(){
   try{
     const d=await api('/class-teachers');
-    classes=d.classes;
-    $('box').innerHTML='<div class="card"><h2>Class teachers</h2><p class="muted">The class teacher name appears on every report card of that class.</p>'+
-    d.classes.map(c=>'<div class="row"><b>'+esc(cname(c))+'</b><select onchange="setTeacher(\''+c.id+'\',this.value)"><option value="">No class teacher</option>'+
-      d.teachers.map(t=>'<option value="'+t.id+'"'+(t.id===c.class_teacher_id?' selected':'')+'>'+esc(t.full_name)+'</option>').join('')+'</select></div>').join('')+'</div>';
+    $('box').innerHTML='<div class="card"><h2>Class teachers</h2><p class="muted">Tick every teacher of the class. Their names appear on the report cards of that class. Changes save at once.</p>'+
+    (d.teachers.length?d.classes.map(c=>'<div class="row"><b>'+esc(cname(c))+'</b>'+d.teachers.map(t=>'<label style="display:flex;gap:10px;align-items:center;margin:8px 0 0"><input type="checkbox" style="width:20px;height:20px;margin:0" data-c="'+c.id+'" value="'+t.id+'"'+(c.teacher_ids.includes(t.id)?' checked':'')+' onchange="setTeachers(\''+c.id+'\')"><span>'+esc(t.full_name)+'</span></label>').join('')+'</div>').join(''):'<p class="muted">Add teachers in Manage staff first.</p>')+'</div>';
   }catch(e){msg(e.message);}
 }
-async function setTeacher(id,v){
-  try{await api('/class-teachers/'+id,'PUT',{teacher_id:v||null});msg('Saved',true);}catch(e){msg(e.message);}
+async function setTeachers(cid){
+  const ids=[].slice.call(document.querySelectorAll('input[data-c="'+cid+'"]:checked')).map(x=>x.value);
+  try{await api('/class-teachers/'+cid,'PUT',{teacher_ids:ids});msg('Saved',true);}catch(e){msg(e.message);}
 }
 
 async function photoView(){
