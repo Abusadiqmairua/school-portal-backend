@@ -18,7 +18,7 @@ const BT='style="background:#15803d;color:#fff;border:0;padding:12px 16px;border
 $('list').closest('.card').insertAdjacentHTML('beforebegin','<div class="card"><h2>Add staff</h2>'+
   '<input id="fn" placeholder="Full name" '+IN+'><input id="fe" type="email" placeholder="Email" '+IN+'>'+
   '<input id="fp" type="text" placeholder="Password (at least 6 characters)" '+IN+'>'+
-  '<select id="fr" '+IN+'><option value="teacher">Teacher</option><option value="accountant">Accountant</option></select>'+
+  '<select id="fr" '+IN+'><option value="teacher">Teacher</option><option value="accountant">Accountant</option<option value="accountant">Bursar</option><option value="school_admin">Admin</option></select>'+
   '<button onclick="addStaff()" '+BT+'>Add staff</button></div>');
 
 async function addStaff(){
