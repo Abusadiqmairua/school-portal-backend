@@ -31,7 +31,7 @@ async function addStaff(){
 async function load(){
   list=await api('/staff-list');
   $('list').innerHTML=list.map(u=>{
-    const staff=u.role==='teacher'||u.role==='accountant';
+    const staff=['teacher','accountant','school_admin'].includes(u.role);
     return '<div class="row'+(u.is_active?'':' off')+'"><b>'+esc(u.full_name)+'</b><div class="muted">'+esc(u.role.replace('_',' '))+' · '+esc(u.email||'')+(u.staff_id?' · Staff ID: '+esc(u.staff_id):'')+(u.is_active?'':' · Switched off')+'</div>'+
     (staff?'<div class="btns"><button onclick="reset(\''+u.id+'\')">Reset password</button><button onclick="setId(\''+u.id+'\')">Staff ID</button><button class="del" onclick="toggle(\''+u.id+'\','+(!u.is_active)+')">'+(u.is_active?'Switch off':'Switch on')+'</button></div>':'')+'</div>';
   }).join('')||'<p class="muted">No staff yet</p>';
