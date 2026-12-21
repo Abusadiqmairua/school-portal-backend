@@ -94,7 +94,7 @@ async function del(id){
 function bulkView(){
   $('box').innerHTML='<div class="card"><h2>Bulk upload</h2><div id="m"></div>'+
   '<p class="muted">First line must be:<br><b>admission_no,full_name,gender,date_of_birth,class,guardian_name,guardian_phone,relationship</b><br>Leave admission_no empty to auto-generate. Date format: 2015-03-21. Class must match School Setup, e.g. Primary 5.</p>'+
-  '<input id="f" type="file" accept=".csv,text/csv" onchange="readFile()">'+
+  '<button style="background:#fff;color:#15803d;border:1px solid #15803d" onclick="tplStudents()">Download CSV template</button><input id="f" type="file" accept=".csv,text/csv" onchange="readFile()">'+
   '<textarea id="t" rows="8" placeholder="Or paste your rows here"></textarea>'+
   '<button onclick="upload()">Upload</button><div id="r"></div></div>';
 }
