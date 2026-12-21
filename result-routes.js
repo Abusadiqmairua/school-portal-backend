@@ -15,7 +15,7 @@ module.exports = (app, pool, auth, only, wrap) => {
     const [sch, cls, trm] = await Promise.all([
       pool.query('SELECT name,address,phone,motto,logo_url FROM schools WHERE id=$1', [s]),
       pool.query(
-        `SELECT c.name,c.stream,sec.name AS section_name,u.full_name AS teacher_name
+        `SELECT c.name,c.stream,sec.name AS section_name,(SELECT string_agg(u2.full_name, ', ' ORDER BY u2.full_name) FROM class_teachers ct JOIN users u2 ON u2.id=ct.teacher_id WHERE ct.class_id=c.id) AS teacher_name
          FROM classes c LEFT JOIN sections sec ON sec.id=c.section_id LEFT JOIN users u ON u.id=c.class_teacher_id
          WHERE c.id=$1 AND c.school_id=$2`, [class_id, s]),
       pool.query(
