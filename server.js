@@ -182,6 +182,7 @@ app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
+load('platform-routes');
 load('summary-routes');
 load('assess-routes');
 load('setup-routes');
