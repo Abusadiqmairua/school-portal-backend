@@ -44,6 +44,7 @@ module.exports = (app, pool, auth, only, wrap) => {
       return res.status(401).json({ error: 'Wrong login or password' });
     }
     fails.delete(key);
+    pool.query('UPDATE users SET last_login=now() WHERE id=$1', [u.id]).catch(() => {});
 
     let school = null;
     if (u.school_id) {
