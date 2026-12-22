@@ -62,7 +62,7 @@ html.nb-bell #nb-bellbox{display:block}
       C('ACCOUNT',[L('My profile','/profile.html','👤')])
     ],
     super_admin:[
-      L('Schools','/','🏫'),
+     L('Schools & billing','/platform.html','🏫') ,
       C('ACCOUNT',[L('My profile','/profile.html','👤')])
     ]
   };
