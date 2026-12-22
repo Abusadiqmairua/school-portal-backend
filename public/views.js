@@ -2,7 +2,7 @@ function accountantView(){
   $('app').innerHTML='<div class="card"><h2>Welcome, '+esc(me.name)+'</h2><p class="muted">Use the menu (☰) to open Fees.</p><a href="/fees.html"><button>Open Fees</button></a></div>';
 }
 
-function superView(){
+function superView(){location.replace('/platform.html');return;
   $('app').innerHTML='<div class="card"><h2>Add a school</h2><div id="m"></div>'+
   '<input id="sn" placeholder="School name">'+
   '<input id="sc" placeholder="School code (e.g. aytam)">'+
