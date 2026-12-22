@@ -69,7 +69,7 @@ app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
   const f = req.path === '/' ? 'index.html' : pathMod.basename(req.path);
   fs.readFile(pathMod.join(__dirname, 'public', f), 'utf8', (e, html) => {
     if (e) return next();
-    const tags = '<script src="/nav.js?v=2"></script><script src="/bell.js?v=1"></script></body>';
+    const tags = '<script src="/nav.js?v=3"></script><script src="/bell.js?v=1"></script></body>';
     res.set('Cache-Control', 'no-cache').type('html').send(html.replace('</body>', tags));
   });
 });
