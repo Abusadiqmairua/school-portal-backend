@@ -38,6 +38,15 @@ const only = (...roles) => (req, res, next) =>
     ? next()
     : res.status(403).json({ error: 'Not allowed' });
 
+// loads a route file; if it is missing or broken the site stays up and the log names the file
+function load(name) {
+  try {
+    require('./' + name)(app, pool, auth, only, wrap);
+  } catch (e) {
+    console.error('*** ' + name + ' SKIPPED: ' + e.message);
+  }
+}
+
 // ---------- seed super admin ----------
 async function seed() {
   const r = await pool.query("SELECT 1 FROM users WHERE role='super_admin'");
@@ -52,17 +61,8 @@ async function seed() {
 }
 
 // ---------- routes ----------
-try {
-  require('./safety-routes')(app, pool, auth, only, wrap);
-} catch (e) {
-  console.error('safety-routes skipped:', e.message);
-}
+load('safety-routes');
 
-try {
-  require('./people-routes')(app, pool, auth, only, wrap);
-} catch (e) {
-  console.error('people-routes skipped:', e.message);
-}
 const fs = require('fs');
 const pathMod = require('path');
 app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
@@ -74,7 +74,8 @@ app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
   });
 });
 app.use(express.static('public'));
-require('./login-routes')(app, pool, auth, only, wrap);
+load('login-routes');
+load('people-routes');
 
 // Login (staff by email, parents by phone number)
 app.post('/api/login', wrap(async (req, res) => {
@@ -155,7 +156,7 @@ app.get('/api/schools', auth, only('super_admin'), wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
-// School admin: add teacher / accountant
+// School admin: add staff (people-routes replaces this one when it loads)
 app.post('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   const { full_name, email, password, role } = req.body;
   if (!full_name || !email || !password || !['teacher', 'accountant'].includes(role))
@@ -173,7 +174,6 @@ app.post('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   }
 }));
 
-// School admin: list staff of own school (parents are listed on the Parent portal page)
 app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   const r = await pool.query(
     "SELECT id,full_name,email,role,is_active FROM users WHERE school_id=$1 AND role<>'parent' ORDER BY full_name",
@@ -182,34 +182,22 @@ app.get('/api/users', auth, only('school_admin'), wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
-try {
-  require('./summary-routes')(app, pool, auth, only, wrap);
-} catch (e) {
-  console.error('summary-routes skipped:', e.message);
-}
-try {
-  require('./assess-routes')(app, pool, auth, only, wrap);
-} catch (e) {
-  console.error('assess-routes skipped:', e.message);
-}
-require('./setup-routes')(app, pool, auth, only, wrap);
-require('./student-routes')(app, pool, auth, only, wrap);
-require('./processing-routes')(app, pool, auth, only, wrap);
-require('./score-routes')(app, pool, auth, only, wrap);
-require('./result-routes')(app, pool, auth, only, wrap);
-require('./fee-routes')(app, pool, auth, only, wrap);
-require('./attendance-routes')(app, pool, auth, only, wrap);
-require('./card-routes')(app, pool, auth, only, wrap);
-require('./exact-routes')(app, pool, auth, only, wrap);
-require('./session-routes')(app, pool, auth, only, wrap);
-require('./portal-routes')(app, pool, auth, only, wrap);
-require('./parent-routes')(app, pool, auth, only, wrap);
-require('./account-routes')(app, pool, auth, only, wrap);
-try {
-  require('./letter-routes')(app, pool, auth, only, wrap);
-} catch (e) {
-  console.error('letter-routes skipped:', e.message);
-}
+load('summary-routes');
+load('assess-routes');
+load('setup-routes');
+load('student-routes');
+load('processing-routes');
+load('score-routes');
+load('result-routes');
+load('fee-routes');
+load('attendance-routes');
+load('card-routes');
+load('exact-routes');
+load('session-routes');
+load('portal-routes');
+load('parent-routes');
+load('account-routes');
+load('letter-routes');
 
 const PORT = process.env.PORT || 3000;
 pool.on('error', (e) => console.error('DB pool error:', e.message));
