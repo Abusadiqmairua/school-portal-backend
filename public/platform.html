@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schools and Billing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#1f2937}
+header{background:#15803d;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{margin:0 0 12px;font-size:17px}
+input,select{width:100%;padding:12px;margin:0 0 10px;border:1px solid #d1d5db;border-radius:8px;font-size:16px;background:#fff}
+button{background:#15803d;color:#fff;border:0;padding:12px 16px;border-radius:8px;font-size:16px;width:100%;margin-bottom:8px}
+button.alt{background:#fff;color:#15803d;border:1px solid #15803d}
+button.warn{background:#fff;color:#b91c1c;border:1px solid #b91c1c}
+button.sm{width:auto;padding:6px 10px;font-size:13px;margin:0}
+.grid{display:flex;flex-wrap:wrap;gap:8px}
+.st{flex:1;min-width:44%;background:#f3f6f4;border-radius:10px;padding:10px}
+.st b{display:block;font-size:19px}
+.row{padding:8px 0;border-top:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{background:#fee2e2;color:#b91c1c;border-radius:6px;padding:2px 8px;font-size:12px}
+.tap{cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #cbd5e1;padding:5px 8px;text-align:left}
+th{background:#f1f5f9}
+.muted{color:#6b7280;font-size:14px;margin:0 0 6px}
+.err{color:#b91c1c;margin:0 0 10px}.ok{color:#15803d;margin:0 0 10px}
+.onlyprint{display:none}
+a{color:#fff}
+@media print{
+  body{background:#fff}
+  header,.noprint,button{display:none!important}
+  .onlyprint{display:block}
+  main{max-width:none;padding:0}
+  .card{box-shadow:none;border:1px solid #cbd5e1;break-inside:avoid}
+}
+</style></head><body>
+<header><b>Schools &amp; Billing</b><a href="/">Home</a></header>
+<main><div id="m"></div><div id="box"></div></main>
+<script src="/platform.js"></script>
+</body></html>
