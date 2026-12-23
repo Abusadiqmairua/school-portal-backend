@@ -7,6 +7,7 @@ try{me=JSON.parse(localStorage.getItem('me')||'null');school=JSON.parse(localSto
 // school code from the link (?s=code), remembered in a cookie
 const getCookie=n=>{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):'';};
 let code=(new URLSearchParams(location.search).get('s')||'').trim().toLowerCase();
+{const h=location.hostname.toLowerCase(),b='.zenda.name.ng';if(h.endsWith(b)){const sub=h.slice(0,-b.length);if(sub&&sub!=='www'&&sub.indexOf('.')<0)code=sub;}}
 if(code)document.cookie='sc='+encodeURIComponent(code)+';path=/;max-age=31536000';
 else code=getCookie('sc');
 
