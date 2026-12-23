@@ -36,7 +36,7 @@ function copyLink(){
 }
 function adminView(){
   const first=(me.name||'').split(' ')[0]||'Admin';
-  const link=location.origin+'/?s='+(school&&school.code?school.code:'');
+  const link=schoolLink(school&&school.code?school.code:'');
   $('app').innerHTML=
   '<div style="background:linear-gradient(135deg,#14532d,#15803d);color:#fff;border-radius:16px;padding:20px;margin-bottom:14px">'+
     '<h2 style="margin:0 0 6px;font-size:22px">Welcome back, '+esc(first)+'! 👋</h2>'+
