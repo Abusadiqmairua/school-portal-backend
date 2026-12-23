@@ -59,7 +59,7 @@ async function createSchool(){
   const pw=$('ap').value,email=$('ae').value.trim(),name=$('an').value.trim(),code=$('sc').value.trim().toLowerCase();
   try{
     const d=await api('/platform/schools','POST',{name:$('sn').value,code:code,fee_per_student:$('fee').value,admin_name:name,admin_email:email,admin_password:pw});
-    newCred='Login details for '+name+'\nWebsite: '+location.origin+'/?s='+code+'\nUsername: '+email+'\nPassword: '+pw;
+    newCred='Login details for '+name+'\nWebsite: '+schoolLink(code)+'\nUsername: '+email+'\nPassword: '+pw;
     await openS(d.id);msg('School created',true);
   }catch(e){msg(e.message);}
 }
@@ -74,7 +74,7 @@ function copyText(t,btn){
   else msg('Press and hold the text to copy it');
 }
 function draw(){
-  const s=D.school,link=location.origin+'/?s='+s.code;
+  const s=D.school,link=schoolLink(s.code);
   const stat=(l,v)=>'<div class="st"><span class="muted">'+l+'</span><b style="font-size:16px">'+v+'</b></div>';
   $('box').innerHTML=
   '<p class="noprint"><button class="alt" onclick="home()">← All schools</button></p>'+
@@ -135,7 +135,7 @@ async function resetAdmin(uid){
   if(!confirm('Make a new password for this admin? The old password stops working.'))return;
   try{
     const d=await api('/platform/school/'+cur+'/reset-admin','POST',{user_id:uid});
-    newCred='Login details for '+d.name+'\nWebsite: '+location.origin+'/?s='+D.school.code+'\nUsername: '+d.email+'\nPassword: '+d.password;
+    newCred='Login details for '+d.name+'\nWebsite: '+schoolLink(D.school.code)+'\nUsername: '+d.email+'\nPassword: '+d.password;
     draw();window.scrollTo(0,0);
   }catch(e){msg(e.message);}
 }
