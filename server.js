@@ -70,7 +70,7 @@ app.get(/^\/([\w-]+\.html)?$/, (req, res, next) => {
   fs.readFile(pathMod.join(__dirname, 'public', f), 'utf8', (e, html) => {
     if (e) return next();
     const tags = '<script src="/nav.js?v=3"></script><script src="/bell.js?v=1"></script></body>';
-    res.set('Cache-Control', 'no-cache').type('html').send(html.replace('</body>', tags));
+    res.set('Cache-Control', 'no-cache').type('html').send(html.replace('</head>', '<script src="/domain.js?v=1"></script><script src="/loading.js?v=1"></script></head>').replace('</body>', tags));
   });
 });
 app.use(express.static('public'));
