@@ -17,6 +17,14 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 
+// ---------- health check ----------
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    service: 'Zenda School Portal'
+  });
+});
+
 // ---------- helpers ----------
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((e) => {
