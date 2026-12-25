@@ -1,3 +1,4 @@
+
 module.exports = (app, pool, auth, only, wrap) => {
   const admin = [auth, only('school_admin')];
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
@@ -35,15 +36,55 @@ module.exports = (app, pool, auth, only, wrap) => {
   }));
 
   app.put('/api/students/:id/photo', ...admin, wrap(async (req, res) => {
-    if (!isId(req.params.id)) return res.status(400).json({ error: 'Bad request' });
+    const s = req.user.school_id;
+    const id = req.params.id;
+
+    if (!isId(id)) return res.status(400).json({ error: 'Bad request' });
+
+    const student = await pool.query(
+      'SELECT id FROM students WHERE id=$1 AND school_id=$2',
+      [id, s]
+    );
+
+    if (!student.rowCount)
+      return res.status(404).json({ error: 'Student not found' });
+
     if (req.body.remove) {
-      await pool.query('UPDATE students SET photo_url=NULL WHERE id=$1 AND school_id=$2', [req.params.id, req.user.school_id]);
+      await pool.query(
+        'UPDATE students SET photo_url=NULL, photo_public_id=NULL WHERE id=$1 AND school_id=$2',
+        [id, s]
+      );
       return res.json({ ok: true });
     }
+
     const p = req.body.photo_url;
-    if (typeof p !== 'string' || !/^data:image\/(png|jpeg);base64,/.test(p) || p.length > 150000)
+    const publicId = req.body.photo_public_id;
+
+    const isBase64 =
+      typeof p === 'string' &&
+      /^data:image\/(png|jpeg);base64,/.test(p) &&
+      p.length <= 150000;
+
+    const isCloudinary =
+      typeof p === 'string' &&
+      p.length < 1000 &&
+      /^https:\/\/res\.cloudinary\.com\/wzvsn9s3\/image\/upload\/(?:v\d+\/)?[A-Za-z0-9_%./-]+\.(?:jpg|jpeg|png|webp)$/i.test(p) &&
+      typeof publicId === 'string' &&
+      publicId.length > 0 &&
+      publicId.length <= 300 &&
+      /^[A-Za-z0-9_/-]+$/.test(publicId) &&
+      !publicId.includes('..') &&
+      !publicId.startsWith('/') &&
+      !publicId.endsWith('/');
+
+    if (!isBase64 && !isCloudinary)
       return res.status(400).json({ error: 'Invalid photo' });
-    await pool.query('UPDATE students SET photo_url=$1 WHERE id=$2 AND school_id=$3', [p, req.params.id, req.user.school_id]);
+
+    await pool.query(
+      'UPDATE students SET photo_url=$1, photo_public_id=$2 WHERE id=$3 AND school_id=$4',
+      [p, isCloudinary ? publicId : null, id, s]
+    );
+
     res.json({ ok: true });
   }));
 };
