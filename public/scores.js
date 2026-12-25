@@ -32,7 +32,9 @@ function fillSubjects(){
   const cid=$('c').value;
   let list;
   if(me.role==='teacher'){
-    list=asg.filter(x=>x.class_id===cid).map(x=>({id:x.subject_id,name:x.subject_name}));
+    const mine=asg.filter(x=>x.class_id===cid);
+    if(mine.some(x=>!x.subject_id)){const cl0=setup.classes.find(x=>x.id===cid);list=setup.subjects.filter(s=>!s.section_id||!cl0||!cl0.section_id||s.section_id===cl0.section_id);}
+    else list=mine.map(x=>({id:x.subject_id,name:x.subject_name}));
   }else{
     const cl=setup.classes.find(x=>x.id===cid);
     list=setup.subjects.filter(s=>!s.section_id||!cl||!cl.section_id||s.section_id===cl.section_id);
