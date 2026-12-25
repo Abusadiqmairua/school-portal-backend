@@ -77,6 +77,16 @@ function gradeOf(x){
   const g=D.grading.find(g=>v>=g.min_score&&v<=g.max_score);
   return g?{grade:g.grade,remark:g.remark||''}:{grade:'-',remark:''};
 }
+function AS(){
+  return (D.assessments&&D.assessments.length)?D.assessments:[{id:'ca1',name:'CA 1',kind:'ca',max_score:40},{id:'exam',name:'Exam',kind:'exam',max_score:60}];
+}
+function aHead(){
+  return AS().map(a=>'<th>'+esc(String(a.name).toUpperCase())+'<br>/'+a.max_score+'</th>').join('');
+}
+function aCells(x){
+  const v=(x.vals&&Object.keys(x.vals).length)?x.vals:{ca1:x.ca,exam:x.exam};
+  return AS().map(a=>'<td>'+(v[a.id]!=null?r1(v[a.id]):'')+'</td>').join('');
+}
 function compute(){
   const sc={};
   D.scores.forEach(x=>{(sc[x.student_id]=sc[x.student_id]||{})[x.subject_id]={ca:x.ca,exam:x.exam,total:x.ca+x.exam,vals:x.vals||{}};});
@@ -110,10 +120,17 @@ function mode(m){
   $('pg').textContent=m==='broad'?'@page{size:A4 landscape;margin:8mm}':'@page{size:A4 portrait;margin:10mm}';
   draw();
 }
-function draw(){if(!D)return;if(view==='broad')broad();else cards();}
+function draw(){
+  if(!D)return;
+  try{
+    if(view==='broad')broad();else cards();
+  }catch(e){
+    $('out').innerHTML='<div class="card"><p class="err">Could not show this view: '+esc(e.message)+'</p></div>';
+  }
+}
 
 function broad(){
-  const S=D.school,subs=D.all_subjects;
+  const S=D.school,subs=D.all_subjects||D.subjects;
   const gen=new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   const title='CLASS BROADSHEET — '+D.cls.name.toUpperCase()+(D.cls.stream?' '+D.cls.stream.toUpperCase():'')+' — '+D.term.name.toUpperCase()+' ('+D.term.session_name+')';
   const head='<tr><th>#</th><th>STUDENT NAME</th><th>ADM NO</th>'+subs.map(b=>'<th class="sj" title="'+esc(b.name)+'">'+esc(b.name.toUpperCase())+'</th>').join('')+'<th>TOTAL</th><th>AVG</th><th>POS</th></tr>';
@@ -128,7 +145,8 @@ function broad(){
 
 function cards(){
   const pick=$('st').value;
-  $('out').innerHTML=(pick?rows.filter(r=>r.id===pick):rows).map(card).join('');
+  const list=pick?rows.filter(r=>r.id===pick):rows;
+  $('out').innerHTML=list.map(card).join('');
 }
 function card(r){
   const S=D.school,g=gradeOf(r.avg);
@@ -137,11 +155,12 @@ function card(r){
   const pct=days?Math.round((a.present+a.late)/days*100):null;
   const status=pct===null?'-':pct>=90?'Excellent':pct>=75?'Satisfactory':'Needs improvement';
   const rm=D.remarks[r.id]||{};
+  const empty='<td></td>'.repeat(4+AS().length);
   const trs=D.subjects.map(b=>{
     const x=r.m[b.id];
-    if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td>'+'<td></td>'.repeat(4+(D.assessments||[]).length)+'</tr>';
+    if(!x)return '<tr><td class="l"><b>'+esc(b.name)+'</b></td>'+empty+'</tr>';
     const gg=gradeOf(x.total);
-    return '<tr><td class="l"><b>'+esc(b.name)+'</b></td><'+aCells(x)+'<td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
+    return '<tr><td class="l"><b>'+esc(b.name)+'</b></td>'+aCells(x)+'<td><b>'+r1(x.total)+'</b></td><td><b>'+gg.grade+'</b></td><td>'+esc(gg.remark)+'</td><td><b>'+x.pos+'</b></td></tr>';
   }).join('');
   const nf=D.next&&D.next.fees>0?D.next.fees:(D.term.next_term_fee?Number(D.term.next_term_fee):0);
   const info=[['Student Name','<b>'+esc(r.full_name)+'</b>'],['Session',esc(D.term.session_name)],['Admission No.','<b>'+esc(r.admission_no)+'</b>'],['Term',esc(D.term.name)],
