@@ -22,7 +22,7 @@ module.exports = (app, pool, auth, only, wrap) => {
       const f = await pool.query('SELECT restrict_scores FROM schools WHERE id=$1', [req.user.school_id]);
       if (f.rows[0] && f.rows[0].restrict_scores) {
         const a = await pool.query(
-          'SELECT 1 FROM teacher_assignments WHERE teacher_id=$1 AND class_id=$2 AND subject_id=$3 AND school_id=$4',
+          'SELECT 1 FROM teacher_assignments WHERE teacher_id=$1 AND class_id=$2 AND (subject_id=$3 OR subject_id IS NULL) AND school_id=$4',
           [req.user.id, class_id, subject_id, req.user.school_id]);
         if (!a.rowCount) return 'You are not assigned to this class and subject';
       }
@@ -30,33 +30,36 @@ module.exports = (app, pool, auth, only, wrap) => {
     return null;
   }
 
-  // ----- assignments -----
+  // ----- assignments (a subject, or the whole class) -----
   app.get('/api/assignments', ...staff, wrap(async (req, res) => {
     const p = [req.user.school_id];
     let w = 'a.school_id=$1';
     if (req.user.role === 'teacher') { p.push(req.user.id); w += ' AND a.teacher_id=$2'; }
     const r = await pool.query(
       `SELECT a.id, a.teacher_id, u.full_name AS teacher_name, a.class_id, c.name AS class_name, c.stream,
-              a.subject_id, b.name AS subject_name
+              a.subject_id, COALESCE(b.name,'All subjects (whole class)') AS subject_name
        FROM teacher_assignments a
        JOIN users u ON u.id=a.teacher_id
        JOIN classes c ON c.id=a.class_id
-       JOIN subjects b ON b.id=a.subject_id
-       WHERE ${w} ORDER BY u.full_name, c.name, b.name`, p);
+       LEFT JOIN subjects b ON b.id=a.subject_id
+       WHERE ${w} ORDER BY u.full_name, c.name, b.name NULLS FIRST`, p);
     res.json(r.rows);
   }));
 
   app.post('/api/assignments', ...admin, wrap(async (req, res) => {
-    const { teacher_id, class_id, subject_id } = req.body;
-    if (!isId(teacher_id) || !isId(class_id) || !isId(subject_id)) return res.status(400).json({ error: 'Pick teacher, class and subject' });
+    const { teacher_id, class_id } = req.body;
+    const whole = req.body.subject_id === 'all';
+    const subject_id = whole ? null : req.body.subject_id;
+    if (!isId(teacher_id) || !isId(class_id) || (!whole && !isId(subject_id)))
+      return res.status(400).json({ error: 'Pick teacher, class and subject' });
     const s = req.user.school_id;
     const ok = await pool.query(
       `SELECT (SELECT count(*) FROM users WHERE id=$1 AND school_id=$4 AND role='teacher') t,
               (SELECT count(*) FROM classes WHERE id=$2 AND school_id=$4) c,
-              (SELECT count(*) FROM subjects WHERE id=$3 AND school_id=$4) s`,
+              (SELECT count(*) FROM subjects WHERE id=$3::uuid AND school_id=$4) s`,
       [teacher_id, class_id, subject_id, s]);
     const x = ok.rows[0];
-    if (!(x.t > 0 && x.c > 0 && x.s > 0)) return res.status(400).json({ error: 'Bad request' });
+    if (!(x.t > 0 && x.c > 0 && (whole || x.s > 0))) return res.status(400).json({ error: 'Bad request' });
     await pool.query(
       'INSERT INTO teacher_assignments (school_id,teacher_id,class_id,subject_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
       [s, teacher_id, class_id, subject_id]);
