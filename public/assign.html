@@ -50,7 +50,7 @@ async function load(){
 function fillSubjects(){
   const cl=D.classes.find(x=>x.id===$('c').value);
   const list=D.subjects.filter(s=>!s.section_id||!cl||s.section_id===cl.section_id);
-  $('s').innerHTML='<option value="">Select subject</option>'+list.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
+  $('s').innerHTML='<option value="">Select subject</option><option value="all">Whole class (all subjects)</option>'+list.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
 }
 async function add(){
   try{await api('/assignments','POST',{teacher_id:$('t').value,class_id:$('c').value,subject_id:$('s').value});await load();msg('Assigned',true);}
