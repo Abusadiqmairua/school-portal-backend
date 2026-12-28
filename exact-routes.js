@@ -1,7 +1,61 @@
+const https = require('https');
+const crypto = require('crypto');
 
 module.exports = (app, pool, auth, only, wrap) => {
   const admin = [auth, only('school_admin')];
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+
+  // Delete an old photo from Cloudinary. A failure here never blocks the save.
+  const destroyPhoto = async (publicId) => {
+    // Never delete an image that any student record still uses
+    const used = await pool.query('SELECT 1 FROM students WHERE photo_public_id=$1 LIMIT 1', [publicId]);
+    if (used.rowCount) return;
+
+    let cfg;
+    try { cfg = new URL((process.env.CLOUDINARY_URL || '').trim()); } catch (e) { cfg = null; }
+    if (!cfg || cfg.protocol !== 'cloudinary:' || cfg.hostname !== 'wzvsn9s3' || !cfg.username || !cfg.password) {
+      console.error('Cloudinary delete skipped: check CLOUDINARY_URL. Photo left:', publicId);
+      return;
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = crypto.createHash('sha1')
+      .update(`invalidate=true&public_id=${publicId}&timestamp=${timestamp}${decodeURIComponent(cfg.password)}`)
+      .digest('hex');
+    const body = new URLSearchParams({
+      public_id: publicId, timestamp, invalidate: 'true',
+      api_key: decodeURIComponent(cfg.username), signature,
+    }).toString();
+
+    const reply = await new Promise((resolve, reject) => {
+      const r = https.request({
+        method: 'POST',
+        hostname: 'api.cloudinary.com',
+        path: `/v1_1/${cfg.hostname}/image/destroy`,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': Buffer.byteLength(body),
+        },
+        timeout: 10000,
+      }, (res) => {
+        let data = '';
+        res.on('data', (c) => { data += c; });
+        res.on('end', () => resolve({ status: res.statusCode, data }));
+      });
+      r.on('timeout', () => r.destroy(new Error('timeout')));
+      r.on('error', reject);
+      r.end(body);
+    });
+
+    let result = '';
+    try { result = JSON.parse(reply.data).result; } catch (e) { /* not JSON */ }
+    if (result === 'ok') console.log('Cloudinary photo deleted:', publicId);
+    else console.error('Cloudinary delete failed:', publicId, reply.status, result || '');
+  };
+
+  const cleanUp = (publicId) => {
+    if (publicId) destroyPhoto(publicId).catch((e) => console.error('Cloudinary delete error:', publicId, e.message));
+  };
 
   app.get('/api/class-teachers', ...admin, wrap(async (req, res) => {
     const s = req.user.school_id;
@@ -42,18 +96,21 @@ module.exports = (app, pool, auth, only, wrap) => {
     if (!isId(id)) return res.status(400).json({ error: 'Bad request' });
 
     const student = await pool.query(
-      'SELECT id FROM students WHERE id=$1 AND school_id=$2',
+      'SELECT id, photo_public_id FROM students WHERE id=$1 AND school_id=$2',
       [id, s]
     );
 
     if (!student.rowCount)
       return res.status(404).json({ error: 'Student not found' });
 
+    const oldId = student.rows[0].photo_public_id;
+
     if (req.body.remove) {
       await pool.query(
         'UPDATE students SET photo_url=NULL, photo_public_id=NULL WHERE id=$1 AND school_id=$2',
         [id, s]
       );
+      cleanUp(oldId);
       return res.json({ ok: true });
     }
 
@@ -65,25 +122,30 @@ module.exports = (app, pool, auth, only, wrap) => {
       /^data:image\/(png|jpeg);base64,/.test(p) &&
       p.length <= 150000;
 
+    const urlParts =
+      typeof p === 'string' && p.length < 1000 &&
+      p.match(/^https:\/\/res\.cloudinary\.com\/wzvsn9s3\/image\/upload\/(?:v\d+\/)?([A-Za-z0-9_%./-]+)\.(?:jpg|jpeg|png|webp)$/i);
+
+    // The public ID must be the one inside the URL
     const isCloudinary =
-      typeof p === 'string' &&
-      p.length < 1000 &&
-      /^https:\/\/res\.cloudinary\.com\/wzvsn9s3\/image\/upload\/(?:v\d+\/)?[A-Za-z0-9_%./-]+\.(?:jpg|jpeg|png|webp)$/i.test(p) &&
-      typeof publicId === 'string' &&
-      publicId.length > 0 &&
+      !!urlParts &&
+      urlParts[1] === publicId &&
       publicId.length <= 300 &&
       /^[A-Za-z0-9_/-]+$/.test(publicId) &&
-      !publicId.includes('..') &&
       !publicId.startsWith('/') &&
       !publicId.endsWith('/');
 
     if (!isBase64 && !isCloudinary)
       return res.status(400).json({ error: 'Invalid photo' });
 
+    const newId = isCloudinary ? publicId : null;
+
     await pool.query(
       'UPDATE students SET photo_url=$1, photo_public_id=$2 WHERE id=$3 AND school_id=$4',
-      [p, isCloudinary ? publicId : null, id, s]
+      [p, newId, id, s]
     );
+
+    if (oldId !== newId) cleanUp(oldId);
 
     res.json({ ok: true });
   }));
