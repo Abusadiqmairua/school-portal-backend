@@ -158,3 +158,22 @@ draw=function(){
   a.style.cssText='display:block;text-align:center;color:#15803d;font-weight:700;margin-top:12px';
   $('fee').closest('.card').appendChild(a);
 };
+// reminder button on the school list
+const drawSchools=drawList;
+drawList=function(){
+  drawSchools();
+  const q=($('q')?$('q').value:'').toLowerCase();
+  const list=O.schools.filter(s=>(s.name+' '+s.code).toLowerCase().includes(q));
+  document.querySelectorAll('#sl .card').forEach((card,i)=>{
+    const s=list[i];
+    if(!s||s.owing<=0)return;
+    const a=document.createElement('a');
+    a.href='https://wa.me/?text='+encodeURIComponent('Hello, this is a reminder from Zenda. '+s.name+' has an outstanding balance of '+money(s.owing)+'. Kindly make payment. Thank you.');
+    a.target='_blank';
+    a.rel='noopener';
+    a.textContent='Send payment reminder on WhatsApp';
+    a.style.cssText='display:block;text-align:center;color:#15803d;font-weight:700;margin-top:12px';
+    a.onclick=e=>e.stopPropagation();
+    card.appendChild(a);
+  });
+};
