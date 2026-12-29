@@ -26,3 +26,17 @@ async function loadDash(){
     box.innerHTML=h;
   }catch(e){}
 }
+// outstanding balance banner for the school admin
+const dashBase=loadDash;
+loadDash=async function(){
+  await dashBase();
+  try{
+    const d=await api('/billing/balance');
+    const box=$('dash');
+    if(!box||!(d.owing>0)||$('billBanner'))return;
+    box.insertAdjacentHTML('afterbegin',
+      '<div class="card" id="billBanner" style="border:2px solid #b91c1c"><h2 style="color:#b91c1c">Outstanding balance: ₦'+
+      Number(d.owing).toLocaleString('en-NG',{maximumFractionDigits:2})+
+      '</h2><p class="muted">This is your school’s unpaid Zenda bill. Kindly make payment.</p></div>');
+  }catch(e){}
+};
