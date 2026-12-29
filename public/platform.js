@@ -140,3 +140,21 @@ async function resetAdmin(uid){
   }catch(e){msg(e.message);}
 }
 home();
+// ---------- billing reminder ----------
+const drawSchool=draw;
+draw=function(){
+  drawSchool();
+  const s=D.school;
+  document.querySelectorAll('#box p.muted').forEach(p=>{
+    if(p.textContent.startsWith('Suspending'))p.textContent='Suspending blocks this school at once, including people already logged in.';
+  });
+  if(s.owing<=0)return;
+  const a=document.createElement('a');
+  a.href='https://wa.me/?text='+encodeURIComponent('Hello, this is a reminder from Zenda. '+s.name+' has an outstanding balance of '+money(s.owing)+'. Kindly make payment. Thank you.');
+  a.target='_blank';
+  a.rel='noopener';
+  a.className='noprint';
+  a.textContent='Send payment reminder on WhatsApp';
+  a.style.cssText='display:block;text-align:center;color:#15803d;font-weight:700;margin-top:12px';
+  $('fee').closest('.card').appendChild(a);
+};
