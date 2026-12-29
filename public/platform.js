@@ -177,3 +177,10 @@ drawList=function(){
     card.appendChild(a);
   });
 };
+// open the WhatsApp app directly
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="https://wa.me/?text="]');
+  if(!a)return;
+  e.preventDefault();
+  location.href='whatsapp://send?text='+a.href.split('?text=')[1];
+},true);
