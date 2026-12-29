@@ -32,14 +32,34 @@ const wrap = (fn) => (req, res) =>
     res.status(500).json({ error: 'Server error' });
   });
 
-function auth(req, res, next) {
+async function auth(req, res, next) {
   const h = req.headers.authorization || '';
+  let user;
   try {
-    req.user = jwt.verify(h.replace('Bearer ', ''), SECRET);
-    next();
+    user = jwt.verify(h.replace('Bearer ', ''), SECRET);
   } catch {
-    res.status(401).json({ error: 'Please login' });
+    return res.status(401).json({ error: 'Please login' });
   }
+
+  // Suspended schools and deactivated users are stopped at once
+  try {
+    const r = await pool.query(
+      `SELECT u.is_active AS user_active, u.school_id, s.is_active AS school_active
+       FROM users u LEFT JOIN schools s ON s.id=u.school_id WHERE u.id=$1`,
+      [user.id]
+    );
+    const row = r.rows[0];
+    if (!row || row.user_active === false)
+      return res.status(401).json({ error: 'Please login' });
+    if (row.school_id && !row.school_active)
+      return res.status(401).json({ error: 'School is disabled' });
+  } catch (e) {
+    console.error('Auth check failed:', e.message);
+    return res.status(500).json({ error: 'Server error' });
+  }
+
+  req.user = user;
+  next();
 }
 const only = (...roles) => (req, res, next) =>
   roles.includes(req.user.role)
