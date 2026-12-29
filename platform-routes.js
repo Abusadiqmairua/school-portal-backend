@@ -151,4 +151,12 @@ module.exports = (app, pool, auth, only, wrap) => {
     if (!r.rowCount) return res.status(404).json({ error: 'Admin not found' });
     res.json({ name: r.rows[0].full_name, email: r.rows[0].email, password: pw });
   }));
+    // School admin: own balance for the reminder banner
+  app.get('/api/billing/balance', auth, only('school_admin'), wrap(async (req, res) => {
+    const r = await pool.query(
+      `SELECT (SELECT COALESCE(sum(fee),0) FROM billing_events WHERE school_id=$1) -
+              (SELECT COALESCE(sum(amount),0) FROM school_payments WHERE school_id=$1) AS owing`,
+      [req.user.school_id]);
+    res.json({ owing: Math.max(0, num(r.rows[0].owing)) });
+  }));
 };
