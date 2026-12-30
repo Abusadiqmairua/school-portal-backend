@@ -45,6 +45,12 @@ async function load(){D=await api('/setup');show();}
 function go(t){tab=t;show();}
 function secOpts(label){return '<option value="">'+label+'</option>'+D.sections.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');}
 function row(table,id,title,sub){return '<div class="row"><div><b>'+esc(title)+'</b><div class="muted">'+esc(sub)+'</div></div><button class="del" onclick="del(\''+table+'\',\''+id+'\')">Delete</button></div>';}
+function termRow(t){
+  return row('terms',t.id,t.session_name+' - '+t.name,t.is_current?'Current':'')+
+    '<div class="muted">Term starts</div><input id="s_'+t.id+'" type="date" value="'+esc(t.start_date||'')+'">'+
+    '<div class="muted">Term ends</div><input id="n_'+t.id+'" type="date" value="'+esc(t.end_date||'')+'">'+
+    '<button onclick="saveDates(\''+t.id+'\')" style="margin-bottom:12px">Save dates</button>';
+}
 function show(){
   $('tabs').innerHTML=['sections','classes','subjects','sessions','terms'].map(t=>'<button class="tab'+(t===tab?' on':'')+'" onclick="go(\''+t+'\')">'+t+'</button>').join('');
   let f='',l='';
@@ -63,9 +69,11 @@ function show(){
   }else{
     f='<select id="a"><option value="">Select session</option>'+D.sessions.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('')+'</select>'+
       '<select id="b"><option>First Term</option><option>Second Term</option><option>Third Term</option></select>'+
+      '<div class="muted">Term starts</div><input id="f" type="date">'+
+      '<div class="muted">Term ends</div><input id="g" type="date">'+
       '<div class="muted">Next resumption date</div><input id="c" type="date"><input id="d" type="number" placeholder="Next term fee (optional)">'+
       '<label class="chk"><input id="e" type="checkbox"> Current term</label>';
-    l=D.terms.map(t=>row('terms',t.id,t.session_name+' - '+t.name,t.is_current?'Current':'')).join('');
+    l=D.terms.map(termRow).join('');
   }
   $('box').innerHTML='<div class="card"><h2>Add '+tab.replace(/s$/,'')+'</h2><div id="m"></div>'+f+'<button onclick="add()">Save</button></div><div class="card"><h2>'+tab+'</h2>'+(l||'<p class="muted">Nothing yet</p>')+'</div>';
 }
@@ -77,9 +85,15 @@ async function add(){
     else if(tab==='classes')await api('/classes','POST',{section_id:v('a'),name:v('b'),stream:v('c')});
     else if(tab==='subjects')await api('/subjects','POST',{name:v('a'),code:v('b'),section_id:v('c')});
     else if(tab==='sessions')await api('/sessions','POST',{name:v('a'),is_current:c('b')});
-    else await api('/terms','POST',{session_id:v('a'),name:v('b'),resumption_date:v('c'),next_term_fee:v('d'),is_current:c('e')});
+    else await api('/terms','POST',{session_id:v('a'),name:v('b'),start_date:v('f'),end_date:v('g'),resumption_date:v('c'),next_term_fee:v('d'),is_current:c('e')});
     await load();msg('Saved',true);
   }catch(e){msg(e.message);}
+}
+async function saveDates(id){
+  try{
+    await api('/terms/'+id+'/dates','PUT',{start_date:$('s_'+id).value,end_date:$('n_'+id).value});
+    await load();msg('Dates saved',true);window.scrollTo(0,0);
+  }catch(e){msg(e.message);window.scrollTo(0,0);}
 }
 async function del(table,id){
   if(!confirm('Delete this?'))return;
