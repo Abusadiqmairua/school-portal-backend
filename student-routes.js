@@ -5,6 +5,17 @@ module.exports = (app, pool, auth, only, wrap) => {
   const dt = (v) => { v = clean(v); return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
   const pad = (n) => String(n).padStart(4, '0');
 
+  // first/middle/last fill in full_name. A request with only full_name still works.
+  const names = (b) => {
+    const first = clean(b.first_name), middle = clean(b.middle_name), last = clean(b.last_name);
+    const parts = !!(first || middle || last);
+    return {
+      parts, first, middle, last,
+      full: parts ? [first, middle, last].filter(Boolean).join(' ') : clean(b.full_name),
+      incomplete: parts && (!first || !last),
+    };
+  };
+
   const classOk = async (id, s) => {
     if (!id) return true;
     return (await pool.query('SELECT 1 FROM classes WHERE id=$1 AND school_id=$2', [id, s])).rowCount > 0;
@@ -92,7 +103,7 @@ module.exports = (app, pool, auth, only, wrap) => {
     if (req.query.q) { p.push('%' + req.query.q + '%'); w += ` AND (s.full_name ILIKE $${p.length} OR s.admission_no ILIKE $${p.length})`; }
     try {
       const r = await pool.query(
-        `SELECT s.id, s.admission_no, s.full_name, s.gender, to_char(s.date_of_birth,'YYYY-MM-DD') AS date_of_birth,
+        `SELECT s.id, s.admission_no, s.full_name, s.first_name, s.middle_name, s.last_name, s.gender, to_char(s.date_of_birth,'YYYY-MM-DD') AS date_of_birth,
                 s.religion, s.mother_tongue, to_char(s.admission_date,'YYYY-MM-DD') AS admission_date,
                 s.class_id, c.name AS class_name, c.stream,
                 s.guardian_id, s.guardian_relationship, g.full_name AS guardian_name, g.phone AS guardian_phone, g.whatsapp AS guardian_whatsapp
@@ -106,7 +117,9 @@ module.exports = (app, pool, auth, only, wrap) => {
 
   app.post('/api/students', ...admin, wrap(async (req, res) => {
     const s = req.user.school_id, b = req.body;
-    if (!clean(b.full_name)) return res.status(400).json({ error: 'Name required' });
+    const n = names(b);
+    if (n.incomplete) return res.status(400).json({ error: 'First and last name required' });
+    if (!n.full) return res.status(400).json({ error: 'Name required' });
     if (!(await classOk(clean(b.class_id), s))) return res.status(400).json({ error: 'Bad class' });
     let no = clean(b.admission_no);
     if (!no) { const base = await baseOf(s); no = makeNo(base, yearOf(dt(b.admission_date)), await nextNum(s, base)); }
@@ -114,9 +127,9 @@ module.exports = (app, pool, auth, only, wrap) => {
       const gid = await guardianId(s, b.guardian);
       const rel = b.guardian ? clean(b.guardian.relationship) : null;
       const r = await pool.query(
-        `INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id,religion,mother_tongue,admission_date,guardian_id,guardian_relationship)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::date,CURRENT_DATE),$10,$11) RETURNING id`,
-        [s, no, clean(b.full_name), clean(b.gender), dt(b.date_of_birth), clean(b.class_id), clean(b.religion), clean(b.mother_tongue), dt(b.admission_date), gid, rel]);
+        `INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id,religion,mother_tongue,admission_date,guardian_id,guardian_relationship,first_name,middle_name,last_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::date,CURRENT_DATE),$10,$11,$12,$13,$14) RETURNING id`,
+        [s, no, n.full, clean(b.gender), dt(b.date_of_birth), clean(b.class_id), clean(b.religion), clean(b.mother_tongue), dt(b.admission_date), gid, rel, n.first, n.middle, n.last]);
       res.json(r.rows[0]);
     } catch (e) { fail(e, res); }
   }));
@@ -124,7 +137,9 @@ module.exports = (app, pool, auth, only, wrap) => {
   app.put('/api/students/:id', ...admin, wrap(async (req, res) => {
     const s = req.user.school_id, b = req.body;
     if (!isId(req.params.id)) return res.status(400).json({ error: 'Bad request' });
-    if (!clean(b.admission_no) || !clean(b.full_name)) return res.status(400).json({ error: 'Name and admission number required' });
+    const n = names(b);
+    if (n.incomplete) return res.status(400).json({ error: 'First and last name required' });
+    if (!clean(b.admission_no) || !n.full) return res.status(400).json({ error: 'Name and admission number required' });
     if (!(await classOk(clean(b.class_id), s))) return res.status(400).json({ error: 'Bad class' });
     try {
       let gid = null, rel = null;
@@ -132,13 +147,18 @@ module.exports = (app, pool, auth, only, wrap) => {
         gid = await guardianId(s, b.guardian);
         rel = clean(b.guardian.relationship);
       }
+      // Without name parts, keep the saved parts only if the full name did not change
       await pool.query(
         `UPDATE students SET admission_no=$1, full_name=$2, gender=$3, date_of_birth=$4, class_id=$5,
            religion=$6, mother_tongue=$7, admission_date=COALESCE($8::date,admission_date),
-           guardian_id=COALESCE($9,guardian_id), guardian_relationship=COALESCE($10,guardian_relationship)
+           guardian_id=COALESCE($9,guardian_id), guardian_relationship=COALESCE($10,guardian_relationship),
+           first_name=CASE WHEN $13::boolean THEN $14::text WHEN full_name=$17::text THEN first_name END,
+           middle_name=CASE WHEN $13::boolean THEN $15::text WHEN full_name=$17::text THEN middle_name END,
+           last_name=CASE WHEN $13::boolean THEN $16::text WHEN full_name=$17::text THEN last_name END
          WHERE id=$11 AND school_id=$12`,
-        [clean(b.admission_no), clean(b.full_name), clean(b.gender), dt(b.date_of_birth), clean(b.class_id),
-         clean(b.religion), clean(b.mother_tongue), dt(b.admission_date), gid, rel, req.params.id, s]);
+        [clean(b.admission_no), n.full, clean(b.gender), dt(b.date_of_birth), clean(b.class_id),
+         clean(b.religion), clean(b.mother_tongue), dt(b.admission_date), gid, rel, req.params.id, s,
+         n.parts, n.first, n.middle, n.last, n.full]);
       res.json({ ok: true });
     } catch (e) { fail(e, res); }
   }));
@@ -168,8 +188,9 @@ module.exports = (app, pool, auth, only, wrap) => {
     const errors = [];
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i] || {};
-      const name = clean(r.full_name);
-      if (!name) { errors.push('Row ' + (i + 2) + ': name missing'); continue; }
+      const nm = names(r);
+      if (nm.incomplete) { errors.push('Row ' + (i + 2) + ': first and last name required'); continue; }
+      if (!nm.full) { errors.push('Row ' + (i + 2) + ': name missing'); continue; }
       const cn = clean(r.class);
       let cid = null;
       if (cn) {
@@ -182,9 +203,9 @@ module.exports = (app, pool, auth, only, wrap) => {
         const gname = clean(r.guardian_name);
         const gid = gname ? await guardianId(s, { full_name: gname, phone: r.guardian_phone }) : null;
         const q = await pool.query(
-          `INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id,guardian_id,guardian_relationship,admission_date)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CURRENT_DATE) ON CONFLICT (school_id,admission_no) DO NOTHING`,
-          [s, no, name, clean(r.gender), dt(r.date_of_birth), cid, gid, clean(r.relationship)]);
+          `INSERT INTO students (school_id,admission_no,full_name,gender,date_of_birth,class_id,guardian_id,guardian_relationship,admission_date,first_name,middle_name,last_name)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CURRENT_DATE,$9,$10,$11) ON CONFLICT (school_id,admission_no) DO NOTHING`,
+          [s, no, nm.full, clean(r.gender), dt(r.date_of_birth), cid, gid, clean(r.relationship), nm.first, nm.middle, nm.last]);
         if (q.rowCount) added++; else skipped++;
       } catch (e) { errors.push('Row ' + (i + 2) + ': invalid data'); }
     }
