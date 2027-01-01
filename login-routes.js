@@ -20,6 +20,7 @@ module.exports = (app, pool, auth, only, wrap) => {
     res.json(r.rows[0] || null);
   }));
 
+  // Login with email, phone number, or Staff ID (Staff ID needs the school's own link)
   app.post('/api/login', wrap(async (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ error: 'Login and password required' });
@@ -29,20 +30,35 @@ module.exports = (app, pool, auth, only, wrap) => {
     if (f && f.n >= MAX && Date.now() - f.t < WINDOW)
       return res.status(429).json({ error: 'Too many attempts. Please wait 15 minutes and try again.' });
 
-    const digits = idf.replace(/\D/g, '');
-    const ph = digits.startsWith('234') && digits.length === 13 ? '0' + digits.slice(3) : digits;
+    // only treat the text as a phone number when it looks like one
+    let ph = null;
+    if (/^\+?[\d\s()-]+$/.test(idf)) {
+      const digits = idf.replace(/\D/g, '');
+      if (digits.length >= 10) ph = digits.startsWith('234') && digits.length === 13 ? '0' + digits.slice(3) : digits;
+    }
     const sc = String(req.body.school || '').trim().toLowerCase();
+    // on a school's own link, only that school's accounts (and the platform super admin) can match
     const r = await pool.query(
-      `SELECT * FROM users WHERE is_active=true AND (
-         lower(email)=$1
-         OR (phone IS NOT NULL AND phone=$2)
-         OR (staff_id IS NOT NULL AND lower(staff_id)=$1 AND $3<>'' AND school_id=(SELECT id FROM schools WHERE code=$3)))`,
+      `SELECT * FROM users WHERE is_active=true
+         AND ($3='' OR school_id IS NULL OR school_id=(SELECT id FROM schools WHERE code=$3))
+         AND (lower(email)=$1
+           OR (phone IS NOT NULL AND phone=$2)
+           OR ($3<>'' AND staff_id IS NOT NULL AND lower(staff_id)=$1))
+       LIMIT 10`,
       [idf, ph, sc]);
-    const u = r.rows[0];
-    if (!u || !(await bcrypt.compare(String(password), u.password_hash))) {
+
+    // several accounts can share a phone number: the password decides which one
+    const matches = [];
+    for (const x of r.rows)
+      if (await bcrypt.compare(String(password), x.password_hash)) matches.push(x);
+
+    if (!matches.length) {
       fails.set(key, { n: (f && Date.now() - f.t < WINDOW ? f.n : 0) + 1, t: Date.now() });
       return res.status(401).json({ error: 'Wrong login or password' });
     }
+    if (matches.length > 1)
+      return res.status(409).json({ error: sc ? 'More than one account matches. Use your email or Staff ID.' : 'Please use your school’s own link to log in.' });
+    const u = matches[0];
     fails.delete(key);
     pool.query('UPDATE users SET last_login=now() WHERE id=$1', [u.id]).catch(() => {});
 
@@ -61,27 +77,11 @@ module.exports = (app, pool, auth, only, wrap) => {
     res.json({ token, user: { id: u.id, name: u.full_name, email: u.email, role: u.role }, school });
   }));
 
-  // staff list with Staff IDs, and setting a Staff ID
+  // staff list with Staff IDs and phone numbers (setting a Staff ID is in people-routes)
   app.get('/api/staff-list', auth, only('school_admin'), wrap(async (req, res) => {
     const r = await pool.query(
-      "SELECT id,full_name,email,staff_id,role,is_active FROM users WHERE school_id=$1 AND role<>'parent' ORDER BY full_name",
+      "SELECT id,full_name,email,phone,staff_id,role,is_active FROM users WHERE school_id=$1 AND role<>'parent' ORDER BY full_name",
       [req.user.school_id]);
     res.json(r.rows);
-  }));
-
-  app.put('/api/users/:id/staff-id', auth, only('school_admin'), wrap(async (req, res) => {
-    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: 'Bad request' });
-    let v = String(req.body.staff_id || '').trim().slice(0, 30);
-    if (v && !/^[A-Za-z0-9._\/-]+$/.test(v)) return res.status(400).json({ error: 'Use letters, numbers, dash or slash only' });
-    try {
-      const r = await pool.query(
-        "UPDATE users SET staff_id=$1 WHERE id=$2 AND school_id=$3 AND role IN ('teacher','accountant')",
-        [v || null, req.params.id, req.user.school_id]);
-      if (!r.rowCount) return res.status(404).json({ error: 'Staff member not found' });
-      res.json({ ok: true });
-    } catch (e) {
-      if (e.code === '23505') return res.status(400).json({ error: 'This Staff ID is already used' });
-      throw e;
-    }
   }));
 };
