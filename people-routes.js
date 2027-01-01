@@ -6,6 +6,20 @@ module.exports = (app, pool, auth, only, wrap) => {
   const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
   const STAFF = ['teacher', 'accountant', 'school_admin'];
 
+  // one format for phone numbers: 08030000000. Returns null when invalid.
+  const phoneOf = (v) => {
+    let d = String(v || '').replace(/\D/g, '');
+    if (d.startsWith('234') && d.length === 13) d = '0' + d.slice(3);
+    return d.length >= 10 && d.length <= 15 ? d : null;
+  };
+  const staffIdOk = (v) => /^[A-Za-z0-9._\/-]+$/.test(v);
+  const taken = (e, res) => {
+    const c = String(e.constraint || '');
+    const msg = c.includes('phone') ? 'This phone number is already used by another account'
+      : c.includes('staff_id') ? 'This Staff ID is already used' : 'Email already used';
+    return res.status(400).json({ error: msg });
+  };
+
   // School Super Admin = an admin account marked is_owner
   const isOwner = async (req) =>
     (await pool.query('SELECT 1 FROM users WHERE id=$1 AND school_id=$2 AND is_owner=true', [req.user.id, req.user.school_id])).rowCount > 0;
@@ -24,18 +38,40 @@ module.exports = (app, pool, auth, only, wrap) => {
 
   // add staff (only the School Super Admin can add an Admin)
   app.post('/api/users', ...admin, wrap(async (req, res) => {
-    const { full_name, email, password, role } = req.body;
-    if (!full_name || !email || !STAFF.includes(role)) return res.status(400).json({ error: 'Invalid details' });
+    const { full_name, password, role } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase() || null;
+    const sid = String(req.body.staff_id || '').trim().slice(0, 30) || null;
+    const typed = String(req.body.phone || '').trim();
+    const phone = phoneOf(typed);
+    if (!String(full_name || '').trim() || !STAFF.includes(role)) return res.status(400).json({ error: 'Invalid details' });
+    if (typed && !phone) return res.status(400).json({ error: 'Enter a valid phone number' });
+    if (sid && !staffIdOk(sid)) return res.status(400).json({ error: 'Staff ID: use letters, numbers, dash or slash only' });
+    if (!email && !phone) return res.status(400).json({ error: 'Enter a phone number or an email' });
     if (role === 'school_admin' && !(await isOwner(req)))
       return res.status(403).json({ error: 'Only the School Super Admin can add an admin' });
     if (String(password || '').length < 6) return res.status(400).json({ error: 'Use at least 6 characters for the password' });
     try {
       const r = await pool.query(
-        'INSERT INTO users (school_id,full_name,email,password_hash,role) VALUES ($1,$2,$3,$4,$5) RETURNING id,full_name,email,role',
-        [req.user.school_id, String(full_name).trim(), String(email).trim().toLowerCase(), await bcrypt.hash(String(password), 10), role]);
+        'INSERT INTO users (school_id,full_name,email,password_hash,role,phone,staff_id) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,full_name,email,role,phone,staff_id',
+        [req.user.school_id, String(full_name).trim(), email, await bcrypt.hash(String(password), 10), role, phone, sid]);
       res.json(r.rows[0]);
     } catch (e) {
-      if (e.code === '23505') return res.status(400).json({ error: 'Email already used' });
+      if (e.code === '23505') return taken(e, res);
+      throw e;
+    }
+  }));
+
+  // add or change a staff member's phone number
+  app.put('/api/users/:id/phone', ...admin, wrap(async (req, res) => {
+    const phone = phoneOf(req.body.phone);
+    if (!isId(req.params.id) || !phone) return res.status(400).json({ error: 'Enter a valid phone number' });
+    if (!(await mayChange(req, res))) return;
+    try {
+      await pool.query('UPDATE users SET phone=$1 WHERE id=$2 AND school_id=$3',
+        [phone, req.params.id, req.user.school_id]);
+      res.json({ ok: true });
+    } catch (e) {
+      if (e.code === '23505') return taken(e, res);
       throw e;
     }
   }));
