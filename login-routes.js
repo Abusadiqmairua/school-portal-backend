@@ -80,7 +80,7 @@ module.exports = (app, pool, auth, only, wrap) => {
   // staff list with Staff IDs and phone numbers (setting a Staff ID is in people-routes)
   app.get('/api/staff-list', auth, only('school_admin'), wrap(async (req, res) => {
     const r = await pool.query(
-      "SELECT id,full_name,email,phone,staff_id,role,is_active FROM users WHERE school_id=$1 AND role<>'parent' ORDER BY full_name",
+      "SELECT id,full_name,email,phone,staff_id,role,is_active,is_owner FROM users WHERE school_id=$1 AND role<>'parent' ORDER BY full_name",
       [req.user.school_id]);
     res.json(r.rows);
   }));
