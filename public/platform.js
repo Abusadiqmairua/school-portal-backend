@@ -184,3 +184,30 @@ document.addEventListener('click',e=>{
   e.preventDefault();
   location.href='whatsapp://send?text='+a.href.split('?text=')[1];
 },true);
+// ---------- School Super Admin ----------
+const drawBeforeOwner=draw;
+draw=function(){drawBeforeOwner();showOwners(cur);};
+async function showOwners(id){
+  try{
+    const owners=await api('/platform/school/'+id+'/owners');
+    if(cur!==id)return;
+    const card=[...document.querySelectorAll('#box .card')].find(c=>c.querySelector('h2')&&c.querySelector('h2').textContent==='Staff and admins');
+    if(!card)return;
+    card.querySelectorAll('.row').forEach((row,i)=>{
+      const u=D.staff[i];
+      if(!u||u.role!=='school_admin'||row.querySelector('.ownerBtn'))return;
+      const on=owners.includes(u.id);
+      const b=document.createElement('button');
+      b.className=(on?'warn':'alt')+' sm noprint ownerBtn';
+      b.textContent=on?'Remove School Super Admin':'Make School Super Admin';
+      b.onclick=async()=>{
+        if(!confirm(b.textContent+': '+u.full_name+'?'))return;
+        try{
+          await api('/platform/school/'+id+'/owner','PUT',{user_id:u.id,owner:!on});
+          await openS(id);msg('Saved',true);
+        }catch(e){msg(e.message);}
+      };
+      row.querySelector('div').appendChild(b);
+    });
+  }catch(e){msg(e.message);}
+}
