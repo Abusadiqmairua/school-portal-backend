@@ -34,21 +34,11 @@ function copyLink(){
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{document.getElementById('cp').textContent='Copied';});
   else document.getElementById('cp').textContent='Press and hold the link to copy';
 }
+// the welcome panel and quick actions now come from dash.js
 function adminView(){
-  const first=(me.name||'').split(' ')[0]||'Admin';
   const link=schoolLink(school&&school.code?school.code:'');
   $('app').innerHTML=
-  '<div style="background:linear-gradient(135deg,#14532d,#15803d);color:#fff;border-radius:16px;padding:20px;margin-bottom:14px">'+
-    '<h2 style="margin:0 0 6px;font-size:22px">Welcome back, '+esc(first)+'! 👋</h2>'+
-    '<p style="margin:0 0 14px;opacity:.9">Here\'s what\'s happening at your school today.</p>'+
-    '<a href="/students.html"><button style="background:#fff;color:#15803d;width:auto;font-weight:700">+ New Student</button></a></div>'+
   '<div id="dash"></div>'+
-  '<div class="card"><h2>Quick actions</h2>'+
-    qa('/attendance.html','📋','Record Attendance','Mark daily attendance for students across all classes.')+
-    qa('/scores.html','📝','Enter Scores','Input continuous assessment and exam scores.')+
-    qa('/processing.html','🔄','Process Results','Lock terms and promote students.')+
-    qa('/fees.html','💰','Record Fee Payment','Log new payments and generate official receipts.')+
-  '</div>'+
   '<div class="card"><h2>Your school link</h2><p class="muted">Share this link with teachers and parents.</p><p id="sl" style="word-break:break-all;font-weight:600">'+esc(link)+'</p><button onclick="copyLink()"><span id="cp">Copy link</span></button></div>';
   loadDash();
 }
